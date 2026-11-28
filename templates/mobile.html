@@ -207,6 +207,10 @@
     (function () {
         try {
             var v = localStorage.getItem('core_vista_grande');
+            /* VISTA PER STANZA (26/11/2026): la stanza aperta all'avvio (la prima) puo' avere una vista sua su questo
+               dispositivo (localStorage 'core_vista_stanze': { stanza: card | plancia | cruscotto }): la classe e' la sua.
+               Le altre stanze e le zone le sistema whViste (attributo data-wh-vista) appena parte. */
+            try { var s = JSON.parse(localStorage.getItem('core_vista_stanze') || 'null'), p = {{ ((layout.keys() | list | first) if layout else '') | tojson }}; if (s && p && !(s instanceof Array) && typeof s[p] === 'string' && /^[a-z]+$/.test(s[p])) v = s[p]; } catch (e) {}
             if (v && v !== 'card' && /^[a-z]+$/.test(v) && window.matchMedia('(min-width: 1024px)').matches) document.documentElement.classList.add('wh-vista-' + v);
         } catch (e) {}
     })();
@@ -436,6 +440,25 @@
     color: rgba(255, 255, 255, 0.5);
     text-transform: none; /* Mantiene le unità come °C o kW nel formato corretto */
 }
+
+/* VALORE MOSTRATO (27/11/2026): il testo scelto dall'installatore per un sensore sta in due span in piu' (.vm-valore e
+   .vm-unita, li mette lo script "VALORE MOSTRATO"). Con data-vm sulla card si vedono loro e si nascondono i due di
+   sempre, che restano nella pagina con lo stato grezzo (lo leggono contatori, viste e storico). Stesso aspetto del
+   valore e dell'unita' di sempre; un testo lungo si stringe e, se non basta, finisce coi puntini. */
+.hk-card.type-sensor .vm-valore {
+    font-size: 1.15rem; font-weight: 700; color: var(--accent-cyan); text-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.hk-card.type-sensor .vm-valore.vm-l1 { font-size: 1rem; }
+.hk-card.type-sensor .vm-valore.vm-l2 { font-size: 0.9rem; }
+.hk-card.type-sensor .vm-valore.vm-l3 { font-size: 0.78rem; }
+.hk-card.type-sensor .vm-unita { font-size: 0.75rem; font-weight: 600; color: rgba(255, 255, 255, 0.5); text-transform: none; white-space: nowrap; }
+.hk-card.type-sensor .vm-unita:empty { display: none; }
+.hk-card.type-sensor[data-vm] .sensor-value, .hk-card.type-sensor[data-vm] .sensor-unit,
+.hk-card.type-sensor:not([data-vm]) .vm-valore, .hk-card.type-sensor:not([data-vm]) .vm-unita { display: none; }
+/* card di interruttori, tapparelle e simili con la parola scelta (data-vm-s): scritta com'e', senza l'iniziale maiuscola
+   automatica, su una riga sola (una parola lunga finisce coi puntini invece di alzare la card) */
+.hk-card[data-vm-s] .hk-state { text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* --- BADGE AGGIORNAMENTO PREMIUM --- */
 @keyframes badge-float {
@@ -2813,11 +2836,17 @@
 .wh-vista { display: none; }
 .imp-vista-grande { display: none; }      /* la riga delle Impostazioni: solo da 1024 px (regola qui sotto) */
 @media (min-width: 1024px) {
-    html.wh-vista-plancia .sub-room-content > .grid-hk, html.wh-vista-cruscotto .sub-room-content > .grid-hk { display: none !important; }
-    html.wh-vista-plancia .wh-vista[data-vista="plancia"], html.wh-vista-cruscotto .wh-vista[data-vista="cruscotto"] { display: grid; }
+    /* VISTA PER STANZA (26/11/2026): la vista e' di ogni stanza e di ogni zona. whViste scrive data-wh-vista="card|plancia|cruscotto"
+       su ogni .sub-room-content (la vista di quel posto) e su ogni .room-section (la vista del posto aperto in quella stanza;
+       la vista della stanza stessa, per la testata del Cruscotto, sta in data-wh-testata).
+       Finche' lo script non e' partito (primo disegno) vale la classe su <html>, messa in testa alla pagina per la prima
+       stanza: sono le regole con :not([data-wh-vista]). Il peso dei selettori e' quello di prima. */
+    html.wh-vista-plancia .sub-room-content:not([data-wh-vista]) > .grid-hk, html.wh-vista-cruscotto .sub-room-content:not([data-wh-vista]) > .grid-hk,
+    html .sub-room-content[data-wh-vista="plancia"] > .grid-hk, html .sub-room-content[data-wh-vista="cruscotto"] > .grid-hk { display: none !important; }
+    html [data-wh-vista="plancia"] > .wh-vista[data-vista="plancia"], html [data-wh-vista="cruscotto"] > .wh-vista[data-vista="cruscotto"] { display: grid; }
     /* "Sposta le card" (menu della card): si torna alle card finche' non si preme Fine */
-    html.wh-vista-plancia body.modifica .sub-room-content > .grid-hk, html.wh-vista-cruscotto body.modifica .sub-room-content > .grid-hk { display: grid !important; }
-    html.wh-vista-plancia body.modifica .wh-vista, html.wh-vista-cruscotto body.modifica .wh-vista { display: none !important; }
+    html body.modifica .sub-room-content[data-wh-vista="plancia"] > .grid-hk, html body.modifica .sub-room-content[data-wh-vista="cruscotto"] > .grid-hk { display: grid !important; }
+    html body.modifica [data-wh-vista] > .wh-vista { display: none !important; }
     /* la riga delle Impostazioni si vede solo qui */
     .imp-vista-grande { display: block; }
 }
@@ -3302,20 +3331,35 @@ body.wh-personalizza .wh-plancia-barra { transform: translate(-50%, 0); opacity:
 .wh-plancia-barra.conferma .wh-plancia-normale { display: none; }
 .wh-plancia-normale { display: flex; align-items: center; gap: 10px; }
 .wh-plancia-barra svg { width: 15px; height: 15px; flex-shrink: 0; color: rgba(255,255,255,0.7); }
-/* il tastino nella testata della stanza: solo in Plancia, da 1024 px, non durante le modifiche */
-.wh-plancia-tasto, .wh-cruscotto-tasto { display: none; width: 32px; height: 32px; margin-left: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; transition: background 0.2s, color 0.2s, transform 0.15s; }
-.wh-plancia-tasto:hover, .wh-cruscotto-tasto:hover { background: rgba(255,255,255,0.14); color: #FFF; }
-.wh-plancia-tasto:active, .wh-cruscotto-tasto:active { transform: scale(0.9); }
-.wh-plancia-tasto svg, .wh-cruscotto-tasto svg { width: 15px; height: 15px; pointer-events: none; }
-@media (min-width: 1024px) { html.wh-vista-plancia body:not(.modifica):not(.wh-personalizza) .wh-plancia-tasto, html.wh-vista-cruscotto body:not(.modifica):not(.wh-personalizza) .wh-cruscotto-tasto { display: inline-flex; } }
+/* il tastino nella testata della stanza: solo in Plancia, da 1024 px, non durante le modifiche
+   VISTA PER STANZA (26/11/2026): prima di lui c'e' .wh-vs-tasto, che apre il menu "Vista di questa stanza" (#wh-vs-menu);
+   si vede da 1024 px nelle stanze dove il posto aperto ha dei dispositivi (data-wh-scelta, lo mette whViste) */
+.wh-plancia-tasto, .wh-cruscotto-tasto, .wh-vs-tasto { display: none; width: 32px; height: 32px; margin-left: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; transition: background 0.2s, color 0.2s, transform 0.15s; }
+.wh-plancia-tasto:hover, .wh-cruscotto-tasto:hover, .wh-vs-tasto:hover, .wh-vs-tasto[aria-expanded="true"] { background: rgba(255,255,255,0.14); color: #FFF; }
+.wh-plancia-tasto:active, .wh-cruscotto-tasto:active, .wh-vs-tasto:active { transform: scale(0.9); }
+.wh-plancia-tasto svg, .wh-cruscotto-tasto svg, .wh-vs-tasto svg { width: 15px; height: 15px; pointer-events: none; }
+/* il tastino della vista NON occupa posto nella testata (margini negativi: ingombro zero in larghezza e in altezza): si disegna
+   sopra la coda della linea, che li' e' gia' trasparente. Cosi' titolo, linea e tastino Personalizza restano esattamente dov'erano
+   prima, anche nelle testate strette del Cruscotto, e in vista Card la testata non si alza. */
+.wh-vs-tasto { margin: -16px 0 -16px -32px; }
+@media (min-width: 1024px) {
+    html.wh-vista-plancia body:not(.modifica):not(.wh-personalizza) .room-section:not([data-wh-vista]) .wh-plancia-tasto, html.wh-vista-cruscotto body:not(.modifica):not(.wh-personalizza) .room-section:not([data-wh-vista]) .wh-cruscotto-tasto,
+    html body:not(.modifica):not(.wh-personalizza) .room-section[data-wh-vista="plancia"] .wh-plancia-tasto, html body:not(.modifica):not(.wh-personalizza) .room-section[data-wh-vista="cruscotto"] .wh-cruscotto-tasto,
+    html body:not(.modifica):not(.wh-personalizza) .room-section[data-wh-scelta] .wh-vs-tasto { display: inline-flex; }
+    /* con il tastino Personalizza accanto si mette 6 px prima di lui (sempre senza occupare posto) */
+    .room-section[data-wh-vista="plancia"] .wh-vs-tasto, .room-section[data-wh-vista="cruscotto"] .wh-vs-tasto { margin-left: -24px; margin-right: -8px; }
+}
+/* il menu del tastino della vista: le forme sono quelle del menu della card (.hk-menu); le frasi per stanza o zona (.per-p) come .per-v */
+.wh-vs-menu .per-p { display: none; }
+.wh-vs-menu:not([data-posto="zona"]) .per-p[data-p="stanza"], .wh-vs-menu[data-posto="zona"] .per-p[data-p="zona"] { display: inline; }
 /* la sezione "Stile / Nascondi / Personalizza" del menu della card: solo dai widget della Plancia */
 .hk-menu-plancia { display: none; }
-html.wh-vista-plancia .hk-menu.da-vista .hk-menu-plancia, html.wh-vista-cruscotto .hk-menu.da-vista .hk-menu-plancia { display: block; }
+html .hk-menu.da-vista[data-vista] .hk-menu-plancia { display: block; }      /* VISTA PER STANZA: data-vista sul menu = la vista del posto della card (la mette whViste) */
 /* frasi diverse per Plancia e Cruscotto nella barra, nel menu e nelle Impostazioni (.per-v): si vede solo quella della vista */
 .per-v { display: none; }
 .wh-plancia-barra:not([data-vista="cruscotto"]) .per-v[data-v="plancia"], .wh-plancia-barra[data-vista="cruscotto"] .per-v[data-v="cruscotto"],
 #imp-plancia-personalizza:not([data-vista="cruscotto"]) .per-v[data-v="plancia"], #imp-plancia-personalizza[data-vista="cruscotto"] .per-v[data-v="cruscotto"],
-html:not(.wh-vista-cruscotto) .hk-menu .per-v[data-v="plancia"], html.wh-vista-cruscotto .hk-menu .per-v[data-v="cruscotto"] { display: inline; }
+html .hk-menu:not([data-vista="cruscotto"]) .per-v[data-v="plancia"], html .hk-menu[data-vista="cruscotto"] .per-v[data-v="cruscotto"] { display: inline; }
 .hk-menu.solo-stili [data-az="sposta"], .hk-menu.solo-stili [data-az="wv-nascondi"], .hk-menu.solo-stili [data-az="wv-personalizza"] { display: none; }
 .hk-menu-plancia .hk-menu-sep { height: 1px; margin: 5px 8px; background: rgba(255,255,255,0.1); }
 .hk-menu .hk-menu-stili button { padding-top: 6px; padding-bottom: 6px; }
@@ -3635,14 +3679,16 @@ body.shape-square .cr-panel { border-radius: 14px; } body.shape-round .cr-panel 
 .cr-cam-tasti button:hover { background: rgba(255,255,255,0.25); }
 .cr-cam-tasti button svg { width: 14px; height: 14px; pointer-events: none; }
 
-/* testata della stanza come nel mockup: le linguette delle zone sulla stessa riga del titolo */
-html.wh-vista-cruscotto .room-section.active { flex-flow: row wrap; align-items: center; row-gap: 18px; column-gap: 20px; }
-html.wh-vista-cruscotto .room-section.active > .section-header { flex: 1 1 200px; margin: 4px 0 0 !important; min-width: 0; }
-html.wh-vista-cruscotto .room-section.active > .sub-room-nav { flex: 0 0 auto; margin: 4px 0 0; padding: 0; overflow: visible; max-width: 100%; }
-html.wh-vista-cruscotto .room-section.active > :not(.section-header):not(.sub-room-nav) { flex: 0 0 100%; min-width: 0; }
-html.wh-vista-cruscotto body.modifica .room-section.active { flex-flow: column nowrap; row-gap: 24px; }
-html.wh-vista-cruscotto body.modifica .room-section.active > .section-header { margin-bottom: 16px !important; }
-html.wh-vista-cruscotto body.modifica .room-section.active > .sub-room-nav { padding: 0 24px 16px 24px; margin: 0 -24px; overflow-x: auto; }
+/* testata della stanza come nel mockup: le linguette delle zone sulla stessa riga del titolo
+   VISTA PER STANZA (26/11/2026): vale per la stanza che e' in Cruscotto (data-wh-testata sulla .room-section: la vista della
+   stanza, cioe' della sua parte Principale). Non segue la zona aperta: cambiando zona le linguette restano dove sono. */
+html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]), html .room-section.active[data-wh-testata="cruscotto"] { flex-flow: row wrap; align-items: center; row-gap: 18px; column-gap: 20px; }
+html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .section-header, html .room-section.active[data-wh-testata="cruscotto"] > .section-header { flex: 1 1 200px; margin: 4px 0 0 !important; min-width: 0; }
+html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .sub-room-nav, html .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav { flex: 0 0 auto; margin: 4px 0 0; padding: 0; overflow: visible; max-width: 100%; }
+html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > :not(.section-header):not(.sub-room-nav), html .room-section.active[data-wh-testata="cruscotto"] > :not(.section-header):not(.sub-room-nav) { flex: 0 0 100%; min-width: 0; }
+html body.modifica .room-section.active[data-wh-testata="cruscotto"] { flex-flow: column nowrap; row-gap: 24px; }
+html body.modifica .room-section.active[data-wh-testata="cruscotto"] > .section-header { margin-bottom: 16px !important; }
+html body.modifica .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav { padding: 0 24px 16px 24px; margin: 0 -24px; overflow-x: auto; }
 
 /* ---------- ADATTAMENTI: iPad orizzontale (<= 1359) e 1024 (<= 1139), come nel mockup ---------- */
 @media (max-width: 1359px) {
@@ -3673,8 +3719,8 @@ html.wh-vista-cruscotto body.modifica .room-section.active > .sub-room-nav { pad
     .cr-tile { padding: 8px 3px; }
     .cr-cam-ora .q { display: none; }
     .cr-graf-ass span:nth-child(2), .cr-graf-ass span:nth-child(4) { display: none; }
-    html.wh-vista-cruscotto .room-section.active > .section-header { flex-basis: 120px; }
-    html.wh-vista-cruscotto .room-section.active > .sub-room-nav .sub-room-tab { padding: 7px 14px; font-size: 0.8rem; }
+    html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .section-header, html .room-section.active[data-wh-testata="cruscotto"] > .section-header { flex-basis: 120px; }
+    html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .sub-room-nav .sub-room-tab, html .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav .sub-room-tab { padding: 7px 14px; font-size: 0.8rem; }
 }
 @media (max-width: 1139px) {
     .cr-tiles, .cr-ambiente.cr-larga .cr-tiles { grid-template-columns: 1fr 1fr; }
@@ -3685,9 +3731,9 @@ html.wh-vista-cruscotto body.modifica .room-section.active > .sub-room-nav { pad
     .cr-art { width: 96px; height: 96px; }
     .cr-media-vol { max-width: 150px; }
     .cr-media-sorg { display: none; }
-    html.wh-vista-cruscotto .room-section.active > .sub-room-nav .sub-room-tab span { display: none; }
-    html.wh-vista-cruscotto .room-section.active > .sub-room-nav .sub-room-tab { padding: 8px 10px; }
-    html.wh-vista-cruscotto .room-section.active > .sub-room-nav .sub-room-tab.active span { display: inline; }
+    html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .sub-room-nav .sub-room-tab span, html .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav .sub-room-tab span { display: none; }
+    html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .sub-room-nav .sub-room-tab, html .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav .sub-room-tab { padding: 8px 10px; }
+    html.wh-vista-cruscotto .room-section.active:not([data-wh-testata]) > .sub-room-nav .sub-room-tab.active span, html .room-section.active[data-wh-testata="cruscotto"] > .sub-room-nav .sub-room-tab.active span { display: inline; }
 }
 
 /* ---------- STILI DEL CRUSCOTTO (Personalizza cruscotto, 01/10/2026): classe .st-<stile> messa dallo script ----------
@@ -3726,6 +3772,39 @@ html.wh-vista-cruscotto body.modifica .room-section.active > .sub-room-nav { pad
 .cr-val { font-size: 1rem; font-weight: 700; color: #FFF; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.02em; text-shadow: 0 2px 6px rgba(0,0,0,0.5); flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .cr-val small { font-size: 0.62rem; font-weight: 600; color: rgba(255,255,255,0.5); margin-left: 2px; }
 .cr-val.testo { font-size: 0.8rem; }
+/* VALORE MOSTRATO (27/11/2026): un testo scelto dall'installatore e lungo (classe vm-capo, la mette lo script delle viste)
+   nei riquadri dei sensori va su due righe invece di finire coi puntini */
+.wv .wv-stat-val.testo.vm-capo, .cr-tile .wv-stat-val.testo.vm-capo { white-space: normal; font-size: 0.84rem !important; line-height: 1.12; letter-spacing: -0.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* ...e dentro gli anelli (Plancia: .wv-arco, Cruscotto: .cr-gauge) un testo scelto che non e' un numero resta nell'anello.
+   Le classi le mette vmAnello: vm-a1 = fino a 8 lettere, scritto come le parole dei sensori acceso/spento (stesse misure di
+   .mov qui sopra); vm-a2 = da 9 in su, due righe gia' divise (.vm-r; .vm-t = parola spezzata, prende il trattino); vm-a3 =
+   una parola sola di 9 o 10 lettere, una riga piccola; vm-s (insieme a vm-a2 o vm-a3) = c'e' una riga di 10 o 11 lettere,
+   carattere ancora un po' piu' piccolo. Spazio dentro l'anello, misurato: 58 px nel Cruscotto largo, 49 in quello stretto
+   (sotto i 1360 px: gli iPad), 48 nella Plancia. */
+.cr-gauge .cr-gval.vm-a1 { top: 27px; }
+.cr-gauge .cr-gval.vm-a1 b { font-size: 0.78rem; letter-spacing: 0; }
+.wv-arco .wv-arco-val.vm-a1 { top: 24px; }
+.wv-arco .wv-arco-val.vm-a1 b { font-size: 0.7rem; letter-spacing: 0; }
+.wv-arco .wv-arco-val.vm-a2, .wv-arco .wv-arco-val.vm-a3, .cr-gauge .cr-gval.vm-a2, .cr-gauge .cr-gval.vm-a3 { align-items: center; }
+.cr-gauge .cr-gval.vm-a2 { top: 24px; height: 23px; }
+.cr-gauge .cr-gval.vm-a3 { top: 24px; height: 18px; }
+.wv-arco .wv-arco-val.vm-a2 { top: 22px; height: 22px; }
+.wv-arco .wv-arco-val.vm-a3 { top: 21px; height: 16px; }
+.cr-gauge .cr-gval.vm-a2 b, .cr-gauge .cr-gval.vm-a3 b { font-size: 0.64rem; line-height: 1.1; letter-spacing: -0.01em; text-align: center; font-variant-numeric: normal; }
+.wv-arco .wv-arco-val.vm-a2 b, .wv-arco .wv-arco-val.vm-a3 b { font-size: 0.6rem; line-height: 1.1; letter-spacing: -0.01em; text-align: center; font-variant-numeric: normal; }
+.cr-gauge .cr-gval.vm-s b { font-size: 0.6rem; }
+.wv-arco .wv-arco-val.vm-s b { font-size: 0.52rem; }
+.wv-arco-val.vm-a2 b > span, .cr-gval.vm-a2 b > span, .wv-arco-val.vm-a2 .vm-r, .cr-gval.vm-a2 .vm-r { display: block; }
+.wv-arco-val.vm-a2 .vm-t::after, .cr-gval.vm-a2 .vm-t::after { content: '-'; }
+@media (max-width: 1359px) {
+    .cr-gauge .cr-gval.vm-a1 { top: 23px; }
+    .cr-gauge .cr-gval.vm-a1 b { font-size: 0.7rem; }
+    .cr-gauge .cr-gval.vm-a2 { top: 20px; height: 21px; }
+    .cr-gauge .cr-gval.vm-a3 { top: 20px; height: 16px; }
+    .cr-gauge .cr-gval.vm-a2 b, .cr-gauge .cr-gval.vm-a3 b { font-size: 0.6rem; }
+    .cr-gauge .cr-gval.vm-s b { font-size: 0.52rem; }
+}
+.wv.gen.vm .wv-state { text-transform: none; }     /* la parola scelta si scrive com'e' */
 .cr-sub.su { color: #30D158; } .cr-sub.giu { color: #FF6B60; }
 /* tessere dell'Ambiente: stat (valore e sparkline), grafico (due colonne), compatto (solo il valore): struttura dei widget della Plancia */
 .cr-tile.st-stat, .cr-tile.st-grafico, .cr-tile.st-compatto { flex-direction: column; align-items: stretch; text-align: left; justify-content: flex-start; }
@@ -5769,11 +5848,13 @@ html.wh-scala .imp-pagina {
             
             {% for room_name, room_data in layout.items() %}
             {% set room_idx = loop.index %}
-            <div class="room-section {% if loop.first %}active{% endif %}" id="room-{{ room_idx }}">
+            <div class="room-section {% if loop.first %}active{% endif %}" id="room-{{ room_idx }}" data-wh-stanza="{{ room_name }}">
                 
                 <div class="section-header" style="margin-bottom: 16px;">
                     <div class="section-title" data-no-tr>{{ room_name }}</div>
                     <div class="section-line"></div>
+                    <!-- VISTA PER STANZA (26/11/2026, schermi grandi, script whViste): Card, Plancia o Cruscotto solo per questa stanza o zona -->
+                    <button type="button" class="wh-vs-tasto" title="Vista della stanza" aria-label="Vista della stanza" aria-haspopup="menu" aria-expanded="false"><i data-lucide="layout-dashboard"></i></button>
                     <!-- Personalizza plancia (viste su schermi grandi): si vede solo in Plancia, da 1024 px -->
                     <button type="button" class="wh-plancia-tasto" title="Personalizza plancia" aria-label="Personalizza plancia"><i data-lucide="sliders-horizontal"></i></button>
                     <button type="button" class="wh-cruscotto-tasto" title="Personalizza cruscotto" aria-label="Personalizza cruscotto"><i data-lucide="sliders-horizontal"></i></button>
@@ -5793,7 +5874,7 @@ html.wh-scala .imp-pagina {
                 {% endif %}
 
                 <div>
-                    {% set wh_insieme = room_data.mostra_dispositivi and room_data.devices and (room_data.web or (room_data.has_3d and room_data.model_url)) %}<div id="content-{{ room_idx }}-main" class="sub-room-content active{% if wh_insieme %} wh-con-dispositivi{% endif %}">
+                    {% set wh_insieme = room_data.mostra_dispositivi and room_data.devices and (room_data.web or (room_data.has_3d and room_data.model_url)) %}<div id="content-{{ room_idx }}-main" class="sub-room-content active{% if wh_insieme %} wh-con-dispositivi{% endif %}" data-wh-posto="{{ room_name }}">
                         {% if wh_insieme %}{{ render_insieme(room_data, room_name, '', room_name, custom_icons) }}
                         {% elif room_data.web %}
                             <div class="wh-web" data-stanza="{{ room_name }}" data-zona="" data-modo="{{ room_data.web.modo }}"></div>
@@ -5806,7 +5887,7 @@ html.wh-scala .imp-pagina {
 
                     {% if room_data.sub_rooms %}
                         {% for sub_name, sub_data in room_data.sub_rooms.items() %}
-                            {% set wh_insieme_z = sub_data.mostra_dispositivi and sub_data.devices and (sub_data.web or (sub_data.has_3d and sub_data.model_url)) %}<div id="content-{{ room_idx }}-sub-{{ loop.index0 }}" class="sub-room-content{% if wh_insieme_z %} wh-con-dispositivi{% endif %}">
+                            {% set wh_insieme_z = sub_data.mostra_dispositivi and sub_data.devices and (sub_data.web or (sub_data.has_3d and sub_data.model_url)) %}<div id="content-{{ room_idx }}-sub-{{ loop.index0 }}" class="sub-room-content{% if wh_insieme_z %} wh-con-dispositivi{% endif %}" data-wh-posto="{{ room_name ~ '/' ~ sub_name }}">
                                 {% if wh_insieme_z %}{{ render_insieme(sub_data, room_name, sub_name, room_name ~ '/' ~ sub_name, custom_icons) }}
                                 {% elif sub_data.web %}
                                     <div class="wh-web" data-stanza="{{ room_name }}" data-zona="{{ sub_name }}" data-modo="{{ sub_data.web.modo }}"></div>
@@ -6331,10 +6412,30 @@ html.wh-scala .imp-pagina {
             </button>
         </div>
     </div>
+    <!-- VISTA PER STANZA (26/11/2026, schermi grandi): il menu del tastino .wh-vs-tasto della testata. Lo apre whViste, che segna la
+         voce scelta e scrive accanto alla prima quale vista vale senza una scelta; le frasi .per-p cambiano fra stanza e zona -->
+    <div class="hk-menu wh-vs-menu" id="wh-vs-menu" role="menu">
+        <div class="hk-menu-nome"><span class="per-p" data-p="stanza">Vista di questa stanza</span><span class="per-p" data-p="zona">Vista di questa zona</span></div>
+        <div class="hk-menu-stili" role="group">
+            <button type="button" role="menuitemradio" data-vista="" aria-checked="false"><i data-lucide="settings-2"></i><span class="et"><span class="per-p" data-p="stanza">Come nelle Impostazioni</span><span class="per-p" data-p="zona">Come la stanza</span></span><span class="mis" id="wh-vs-menu-pred"></span><svg class="spunta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>
+            <button type="button" role="menuitemradio" data-vista="card" aria-checked="false"><i data-lucide="layout-grid"></i><span class="et">Card</span><svg class="spunta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>
+            <button type="button" role="menuitemradio" data-vista="plancia" aria-checked="false"><i data-lucide="layout-template"></i><span class="et">Plancia</span><svg class="spunta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>
+            <button type="button" role="menuitemradio" data-vista="cruscotto" aria-checked="false"><i data-lucide="gauge"></i><span class="et">Cruscotto</span><svg class="spunta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>
+        </div>
+    </div>
     <div class="hk-toast" id="hk-toast"></div>
     <!-- ===== MENU DELLA CARD E CARD ALLARGATE: FINE ===== -->
     <div class="modal-overlay" id="modal-overlay"></div>
     <script>window.__offlineIds = {{ (offline_ids or []) | tojson }}; window.__ordiniSalvati = {{ (ordini_salvati or []) | tojson }}; window.__allargate = {{ (allargate or []) | tojson }}; window.__WH_PLANCIA__ = {{ ((plancia_salvata or {}) | tojson) if plancia_salvata is defined else 'null' }};{% if cruscotto_salvato is defined %}window.__WH_CRUSCOTTO__ = {{ (cruscotto_salvato or {}) | tojson }};{% endif %}window.__fusoCasa = {{ (fuso_casa or '') | tojson }};window.__sfondoImpianto = {{ (sfondo_impianto or '') | tojson }};</script>
+    {# VALORE MOSTRATO (27/11/2026): le scelte dell'installatore su come mostrare lo stato di un'entita' stanno nella tabella
+       delle icone con la chiave 'valore::<entita>' (testo JSON), come 'room_<stanza>' per le icone delle stanze: qui si
+       passano allo script "VALORE MOSTRATO". Senza scelte la mappa e' vuota e la pagina e' quella di sempre.
+       Un tetto (4000 caratteri per scelta, 500 scelte) tiene leggera la pagina qualunque cosa ci sia nella tabella.
+       Lo script "VALORE MOSTRATO" (piu' sotto) viene scritto nella pagina SOLO se c'e' almeno una scelta: senza scelte
+       window.whValori non esiste e tutte le chiamate, che lo controllano prima, non fanno niente. #}
+    {%- set wh_vm = namespace(m={}) -%}
+    {%- if custom_icons is mapping -%}{%- for wh_k, wh_v in custom_icons.items() -%}{%- if wh_k is string and wh_v is string and wh_v and wh_k[:8] == 'valore::' and wh_v|length <= 4000 and wh_vm.m|length < 500 -%}{%- set _ = wh_vm.m.update({wh_k[8:]: wh_v}) -%}{%- endif -%}{%- endfor -%}{%- endif %}
+    <script>window.__WH_VALORI__ = {{ wh_vm.m | tojson }};</script>
 
     <!-- FOGLIO DI UN CONTATORE (rifatto il 15/10/2026, script "CONTATORI" in fondo alla pagina): elenco per stanza,
          tocco su una voce = spegne / chiude / mette in pausa, in fondo il comando per tutte. Stesso id di prima. -->
@@ -7964,6 +8065,445 @@ html.wh-scala .imp-pagina {
 
 <!-- (27/09/2026) qui c'era il modale delle automazioni (#automations-quick-modal): ora e' la pagina Impostazioni > Automazioni -->
 
+    {% if wh_vm.m %}<script>
+/* ===== VALORE MOSTRATO (27/11/2026) =====
+   L'installatore puo' scegliere, dalla dashboard (matita di un dispositivo > "Come si legge nell'app"), come si vede
+   lo stato di un'entita': parole al posto dello stato (on/off -> Aperto/Chiuso) e, per i sensori, come si scrive il
+   numero (1.50 h -> 1 h 30 min, cifre dopo la virgola, unita', data e ora). Qui c'e' tutto quello che serve all'app.
+   - Le scelte arrivano con la pagina in window.__WH_VALORI__ ({ entita': testo JSON }). Stanno nella tabella delle
+     icone con la chiave 'valore::<entita>' (come 'room_<stanza>' per le icone delle stanze): il server non cambia.
+   - SENZA scelte questo blocco non viene nemmeno scritto nella pagina (window.whValori non esiste e chi lo chiama lo
+     controlla prima): la pagina e' quella di sempre. Se le scelte ci sono ma sono tutte rovinate, whValori resta fatto
+     di funzioni vuote.
+   - Card dei sensori: lo stato GREZZO resta dov'e' (.sensor-value e .sensor-unit), cosi' contatori, viste, storico
+     e confronti continuano a leggerlo. Il testo scelto sta in due span in piu' (.vm-valore, .vm-unita) e la card
+     prende data-vm="1": il CSS mostra quelli e nasconde gli altri. Polling e WebSocket chiamano whValori.sensore().
+   - Card di interruttori, tapparelle e simili: lo stato vero e' la classe state-*; il testo lo scrivono tanti punti
+     della pagina. Un osservatore sulla card mette la parola scelta (in uno span data-no-tr dentro .hk-state) ogni
+     volta che la pagina scrive la sua; quando la pagina mostra una percentuale resta quella. La card prende data-vm-s.
+   - Blocco a parte e prima dello script principale: se qui qualcosa va storto, il resto della pagina parte lo stesso;
+     ogni funzione che la pagina chiama e' protetta (un errore qui non ferma mai comandi, polling o avvisi). */
+(function () {
+    'use strict';
+    const nulla = () => null;
+    const api = { attivo: false, sensore: nulla, di: nulla, riga: nulla, parola: nulla, sistema: nulla, collega: nulla, finestra: nulla, storico: nulla, membro: nulla };
+    window.whValori = api;
+    try {
+        const GREZZI = window.__WH_VALORI__;
+        if (!GREZZI || typeof GREZZI !== 'object') return;
+        const idScelte = Object.keys(GREZZI);
+        if (!idScelte.length) return;
+
+        // ===== VALORE MOSTRATO: il nucleo (27/11/2026). La STESSA copia sta in mobile.html e in dashboard.html. =====
+        // Dato il formato scelto dall'installatore per un'entita' e lo stato grezzo, dice che cosa mostrare.
+        // Non tocca la pagina e non conosce le card: solo conti e testi. Senza formato (o senza una regola per quello
+        // stato) risponde null, e chi chiama fa esattamente quello che faceva prima.
+        //   formato = { s: { '<stato grezzo minuscolo>': '<testo>' , ... },                    testi al posto degli stati
+        //               n: { t: 'durata', da: 's'|'min'|'h'|'g', come: 'hm'|'orologio'|'hms'|'min'|'gh' }
+        //                | { t: 'numero', dec: 0..3, per: <moltiplicatore>, u: '<unita>' ('' = nessuna) }
+        //                | { t: 'data', come: 'ora'|'dataora'|'data' } }
+        //   amb = { inglese: true|false, fuso: 'Europe/Rome' | '', tr: testo -> testo nella lingua di chi guarda }
+        function whValoriNucleo(amb) {
+            amb = amb || {};
+            const MAX_TESTO = 40, MAX_STATI = 12, MAX_UNITA = 12;
+            const ha = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+            const tr = t => { try { return typeof amb.tr === 'function' ? String(amb.tr(t)) : t; } catch (e) { return t; } };
+
+            // coppie pronte: [testo per acceso/aperto/presente, testo per spento/chiuso/assente]
+            const PRONTE = [['Aperto', 'Chiuso'], ['Aperta', 'Chiusa'], ['Acceso', 'Spento'], ['Accesa', 'Spenta'],
+                ['Movimento', 'Nessun movimento'], ['Rilevato', 'Libero'], ['Presente', 'Assente'], ['In casa', 'Fuori casa'],
+                ['Occupato', 'Libero'], ['Bagnato', 'Asciutto'], ['Fumo', 'Nessun fumo'], ['Gas', 'Nessun gas'],
+                ['Allarme', 'Normale'], ['Problema', 'Tutto bene'], ['Attivo', 'Inattivo'], ['In funzione', 'Fermo'],
+                ['Collegato', 'Scollegato'], ['In carica', 'Non in carica'], ['Batteria scarica', 'Batteria carica'],
+                ['Sbloccato', 'Bloccato'], ['Sì', 'No']];
+            const NOTE = Object.create(null);                   // i testi pronti: solo questi si traducono
+            PRONTE.forEach(c => { NOTE[c[0]] = 1; NOTE[c[1]] = 1; });
+            // gli stati "acceso" e "spento" di ogni famiglia di entita': [chiave del primo testo, chiave del secondo]
+            function chiaviCoppia(dominio) {
+                if (dominio === 'cover') return ['open', 'closed'];
+                if (dominio === 'lock') return ['unlocked', 'locked'];
+                if (dominio === 'person' || dominio === 'device_tracker') return ['home', 'not_home'];
+                return ['on', 'off'];
+            }
+            const DA = { s: 1, min: 60, h: 3600, g: 86400 };    // secondi per ogni unita' di partenza di una durata
+            const COME_DURATA = ['hm', 'orologio', 'hms', 'min', 'gh'], COME_DATA = ['ora', 'dataora', 'data'];
+            const PER_MIN = 1e-9, PER_MAX = 1e9;                // limiti del moltiplicatore di un numero
+
+            // ---------- pulizia: i testi li scrive una persona, e finiscono nelle pagine di tutti
+            function pulisciTesto(t, max) {
+                return String(t === undefined || t === null ? '' : t).replace(/[<>\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+            }
+            function chiaveStato(t) { return pulisciTesto(t, MAX_TESTO).toLowerCase(); }
+            // formato controllato e rimesso in ordine, oppure null se dentro non c'e' niente di valido
+            function norma(o) {
+                if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+                const f = {};
+                if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) {
+                    const m = Object.create(null);
+                    let quanti = 0;
+                    Object.keys(o.s).forEach(k => {
+                        if (quanti >= MAX_STATI || typeof o.s[k] !== 'string') return;
+                        const kk = chiaveStato(k), v = pulisciTesto(o.s[k], MAX_TESTO);
+                        if (!kk || !v || kk in m) return;
+                        m[kk] = v; quanti++;
+                    });
+                    if (quanti) f.s = m;
+                }
+                const n = o.n;
+                if (n && typeof n === 'object' && !Array.isArray(n)) {
+                    if (n.t === 'durata' && typeof n.da === 'string' && ha(DA, n.da) && COME_DURATA.indexOf(n.come) >= 0) f.n = { t: 'durata', da: n.da, come: n.come };
+                    else if (n.t === 'data' && COME_DATA.indexOf(n.come) >= 0) f.n = { t: 'data', come: n.come };
+                    else if (n.t === 'numero') {
+                        const q = { t: 'numero' };
+                        let qualcosa = false;
+                        if (n.dec === 0 || n.dec === 1 || n.dec === 2 || n.dec === 3) { q.dec = n.dec; qualcosa = true; }
+                        // moltiplicatore: maggiore di zero e ragionevole (fra un miliardesimo e un miliardo)
+                        if (typeof n.per === 'number' && isFinite(n.per) && n.per !== 1 && n.per >= PER_MIN && n.per <= PER_MAX) { q.per = n.per; qualcosa = true; }
+                        if (typeof n.u === 'string') { q.u = pulisciTesto(n.u, MAX_UNITA); qualcosa = true; }
+                        if (qualcosa) f.n = q;
+                    }
+                }
+                return (f.s || f.n) ? f : null;
+            }
+            // dal testo salvato (JSON) al formato; null se vuoto, rovinato o senza regole
+            function leggi(grezzo) {
+                if (grezzo === undefined || grezzo === null || grezzo === '') return null;
+                if (typeof grezzo === 'string') {
+                    if (grezzo.length > 4000) return null;
+                    try { grezzo = JSON.parse(grezzo); } catch (e) { return null; }
+                }
+                return norma(grezzo);
+            }
+            // dal formato al testo da salvare ('' = nessuna scelta)
+            function scrivi(f) {
+                const g = norma(f);
+                if (!g) return '';
+                const o = {};
+                if (g.s) { o.s = Object.create(null); Object.keys(g.s).forEach(k => { o.s[k] = g.s[k]; }); }
+                if (g.n) o.n = g.n;
+                return JSON.stringify(o);
+            }
+
+            // ---------- numeri
+            const RE_NUMERO = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?$/;
+            // solo un numero intero o decimale, col punto o con la virgola: '1.50', '21,4', '-3'. Niente '1 h', date, parole.
+            function numeroDi(v) {
+                if (typeof v === 'number') return isFinite(v) ? v : null;
+                if (typeof v !== 'string') return null;
+                const s = v.trim();
+                if (!RE_NUMERO.test(s)) return null;
+                const n = Number(s.replace(',', '.'));
+                return isFinite(n) ? n : null;
+            }
+            const separa = t => amb.inglese ? t : t.replace('.', ',');
+            // arrotondamento come a scuola (1,005 -> 1,01; 2,5 -> 3), sempre con 'dec' cifre dopo la virgola
+            function fisso(y, dec) {
+                const a = Math.abs(y);
+                let r = Number(Math.round(Number(a + 'e' + dec)) + 'e-' + dec);
+                if (!isFinite(r)) r = a;                        // numeri scritti con l'esponente: li arrotonda toFixed
+                const t = r.toFixed(dec);
+                return (y < 0 && /[1-9]/.test(t) ? '-' : '') + t;
+            }
+            // un numero calcolato senza le code dei conti in virgola mobile (0,1 + 0,2), al massimo 'maxDec' decimali
+            function netto(y, maxDec) {
+                let t = fisso(y, maxDec);
+                if (t.indexOf('.') >= 0 && t.indexOf('e') < 0) t = t.replace(/0+$/, '').replace(/\.$/, '');
+                return t;
+            }
+            // testo e unita' di un numero col formato 'numero'. grezzo: il testo arrivato (se c'e' e non si fanno conti resta lui)
+            // null se il conto non da' un numero vero (valori enormi): si mostra come sempre
+            function numero(q, x, grezzo, unita, maxDec) {
+                const per = q.per === undefined ? 1 : q.per, y = x * per;
+                if (!isFinite(y)) return null;
+                let t;
+                if (q.dec !== undefined) t = fisso(y, q.dec);
+                else if (per === 1 && typeof grezzo === 'string' && maxDec === undefined) t = grezzo.trim().replace(',', '.').replace(/^\+/, '');
+                else t = netto(y, maxDec === undefined ? 6 : maxDec);
+                return { tipo: 'numero', testo: separa(t), unita: q.u === undefined ? (unita || '') : q.u };
+            }
+
+            // ---------- durate
+            function durata(sec, come) {
+                const giorno = amb.inglese ? 'd' : 'g';
+                const a = Math.abs(sec);
+                let t;
+                if (come === 'min') t = Math.round(a / 60) + ' min';
+                else if (come === 'hms') {
+                    const s = Math.round(a), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, p = [];
+                    if (h) p.push(h + ' h');
+                    if (m) p.push(m + ' min');
+                    if (r || !p.length) p.push(r + ' s');
+                    t = p.join(' ');
+                } else if (come === 'gh') {
+                    const ore = Math.round(a / 3600);
+                    if (ore < 1) t = Math.round(a / 60) + ' min';
+                    else { const g = Math.floor(ore / 24), o = ore % 24; t = g ? g + ' ' + giorno + (o ? ' ' + o + ' h' : '') : o + ' h'; }
+                } else {
+                    const mt = Math.round(a / 60), h = Math.floor(mt / 60), m = mt % 60;
+                    if (come === 'orologio') t = h + ':' + (m < 10 ? '0' : '') + m;
+                    else t = h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
+                }
+                return (sec < 0 && /[1-9]/.test(t) ? '-' : '') + t;
+            }
+
+            // ---------- date e ore (sensori che danno una data: '2026-11-26T20:00:00+00:00')
+            const RE_DATA = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[-+]\d{2}:?\d{2})?)?$/;
+            function dataOra(grezzo, come) {
+                if (!RE_DATA.test(grezzo)) return null;
+                const soloData = grezzo.length === 10;
+                if (soloData && come === 'ora') return null;
+                const d = new Date(soloData ? grezzo + 'T12:00:00' : grezzo.replace(' ', 'T'));
+                if (isNaN(d.getTime())) return null;
+                try {
+                    const o = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false };
+                    if (amb.fuso && !soloData) o.timeZone = amb.fuso;
+                    const p = {};
+                    new Intl.DateTimeFormat('it-IT', o).formatToParts(d).forEach(x => { p[x.type] = x.value; });
+                    const ora = (p.hour === '24' ? '00' : p.hour) + ':' + p.minute;
+                    if (come === 'ora') return ora;
+                    if (come === 'data') return p.day + '/' + p.month + '/' + p.year;
+                    return p.day + '/' + p.month + (soloData ? '' : ' ' + ora);
+                } catch (e) { return null; }
+            }
+
+            // ---------- la domanda: che cosa mostro?
+            // -> { tipo: 'stato'|'numero'|'durata'|'data', testo, unita } oppure null (nessuna regola: si mostra come sempre)
+            function mostra(f, stato, unita) {
+                if (!f || stato === undefined || stato === null) return null;
+                const grezzo = String(stato).trim();
+                if (f.s) {
+                    const k = grezzo.toLowerCase();
+                    if (ha(f.s, k)) { const e = f.s[k]; return { tipo: 'stato', testo: NOTE[e] ? tr(e) : e, unita: '', etichetta: e }; }
+                }
+                if (!f.n || grezzo === '') return null;
+                if (f.n.t === 'data') { const t = dataOra(grezzo, f.n.come); return t === null ? null : { tipo: 'data', testo: t, unita: '' }; }
+                const x = numeroDi(typeof stato === 'number' ? stato : grezzo);
+                if (x === null) return null;
+                if (f.n.t === 'durata') { const sec = x * DA[f.n.da]; return isFinite(sec) ? { tipo: 'durata', testo: durata(sec, f.n.come), unita: '' } : null; }
+                return numero(f.n, x, typeof stato === 'number' ? null : grezzo, unita);
+            }
+            // un valore dello storico (un numero; per i sensori acceso/spento 1 o 0) col formato dell'entita'; null = come sempre
+            const SU = ['on', 'open', 'detected', 'true', 'home', 'unlocked'], GIU = ['off', 'closed', 'clear', 'false', 'not_home', 'locked'];
+            function storico(f, v, binario, unita) {
+                if (!f || typeof v !== 'number' || !isFinite(v)) return null;
+                if (binario) {
+                    if (!f.s) return null;
+                    const chiavi = v >= 0.5 ? SU : GIU;
+                    for (let i = 0; i < chiavi.length; i++) if (ha(f.s, chiavi[i])) { const e = f.s[chiavi[i]]; return NOTE[e] ? tr(e) : e; }
+                    return null;
+                }
+                if (!f.n || f.n.t === 'data') return null;
+                if (f.n.t === 'durata') { const sec = v * DA[f.n.da]; return isFinite(sec) ? durata(sec, f.n.come) : null; }
+                // senza cifre scelte: due decimali, di piu' solo per i numeri piccoli (un valore convertito in un'unita' grande non deve diventare zero)
+                const y = Math.abs(v * (f.n.per === undefined ? 1 : f.n.per));
+                const m = numero(f.n, v, null, unita, y >= 1 || y === 0 ? 2 : (y >= 0.01 ? 3 : 6));
+                return m ? m.testo + (m.unita ? ' ' + m.unita : '') : null;
+            }
+            // il testo intero su una riga: '21,5 °C', 'Aperto', '1 h 30 min'
+            function riga(m) { return m ? m.testo + (m.unita ? ' ' + m.unita : '') : ''; }
+
+            return { PRONTE, NOTE, chiaviCoppia, DA, COME_DURATA, COME_DATA, MAX_TESTO, MAX_STATI, MAX_UNITA, PER_MIN, PER_MAX,
+                     pulisciTesto, chiaveStato, norma, leggi, scrivi, numeroDi, mostra, storico, riga, tr };
+        }
+        // ===== VALORE MOSTRATO: fine del nucleo =====
+
+        const INGLESE = (document.documentElement.getAttribute('lang') || 'it').slice(0, 2).toLowerCase() === 'en';
+        const N = whValoriNucleo({ inglese: INGLESE, fuso: window.__fusoCasa || '', tr: t => (window.WH_T ? window.WH_T(t) : t) });
+        const F = Object.create(null);              // entita' -> formato scelto
+        let quante = 0;
+        idScelte.forEach(id => { const f = N.leggi(GREZZI[id]); if (f) { F[id] = f; quante++; } });
+        if (!quante) return;
+        const formatoDi = card => { const id = card && card.getAttribute ? card.getAttribute('data-id') : null; return id ? F[id] : undefined; };
+
+        // ------------------------------------------------------------ card dei sensori
+        // l'unita' grezza e' quella scritta sulla card, come per tutti gli altri che la leggono (viste, finestra, contatori)
+        const unitaCard = card => { const u = card.querySelector('.sensor-unit'); return u ? u.textContent.trim() : ''; };
+        function spegniSensore(card) {
+            if (card.hasAttribute('data-vm')) card.removeAttribute('data-vm');
+            // i due span restano (nascosti dal CSS) ma vuoti: chi legge tutto il testo di .hk-state trova solo lo stato grezzo
+            if (card._vm) { const hk = card.querySelector('.hk-state'), v = hk && hk.querySelector('.vm-valore'), u = hk && hk.querySelector('.vm-unita'); if (v && v.textContent) v.textContent = ''; if (u && u.textContent) u.textContent = ''; }
+            card._vm = null;
+        }
+        // m = che cosa mostrare (dal nucleo) oppure null = per questo stato nessuna regola: la card torna quella di sempre
+        function scriviSensore(card, m) {
+            if (!m) { spegniSensore(card); return; }
+            const p = card._vm;
+            if (p && p.testo === m.testo && p.unita === m.unita && p.tipo === m.tipo && card.getAttribute('data-vm') === '1' && card._vmV && card._vmV.isConnected && card._vmG && card._vmG.isConnected) return;
+            const hk = card.querySelector('.hk-state'), grezzo = hk ? hk.querySelector('.sensor-value') : null;
+            // qualcuno ha riscritto tutta la riga dello stato (non c'e' piu' lo span del valore): la card resta com'e'
+            if (!grezzo) { if (hk) { const vv = hk.querySelector('.vm-valore'), uu = hk.querySelector('.vm-unita'); if (vv) vv.remove(); if (uu) uu.remove(); } spegniSensore(card); return; }
+            let v = hk.querySelector('.vm-valore'), u = hk.querySelector('.vm-unita');          // la copia di una card li ha gia'
+            if (!v) { v = document.createElement('span'); v.className = 'vm-valore'; v.setAttribute('data-no-tr', ''); hk.appendChild(v); }
+            if (!u) { u = document.createElement('span'); u.className = 'vm-unita'; u.setAttribute('data-no-tr', ''); hk.appendChild(u); }
+            card._vmV = v; card._vmG = grezzo;
+            if (v.textContent !== m.testo) v.textContent = m.testo;
+            if (u.textContent !== m.unita) u.textContent = m.unita;
+            const lungo = m.testo.length + (m.unita ? m.unita.length + 1 : 0);
+            v.classList.toggle('vm-l1', lungo >= 12 && lungo < 14);        // un testo lungo si stringe per stare nella card
+            v.classList.toggle('vm-l2', lungo >= 14 && lungo < 16);
+            v.classList.toggle('vm-l3', lungo >= 16);
+            if (card.getAttribute('data-vm') !== '1') card.setAttribute('data-vm', '1');
+            card._vm = m;
+        }
+        // la chiamano il polling e il WebSocket dopo aver scritto lo stato grezzo sulla card
+        function sensore(card, stato) {
+            const f = formatoDi(card);
+            if (!f || stato === undefined || stato === null || stato === '') return;
+            scriviSensore(card, N.mostra(f, stato, unitaCard(card)));
+        }
+        // all'avvio (e per la copia di una card) lo stato e' quello scritto sulla card
+        function sensoreDaCard(card) {
+            const f = formatoDi(card), v = card.querySelector('.sensor-value');
+            if (!f || !v) return;
+            card._vm = undefined;
+            scriviSensore(card, N.mostra(f, v.textContent.trim(), unitaCard(card)));
+        }
+        // per le viste (Plancia, Cruscotto): che cosa si sta mostrando su questa card ({ tipo, testo, unita }), o null
+        function di(card) { return (card && card._vm) || null; }
+        // il testo scelto di un sensore su una riga sola ('21,5 °C'), per chi copia il testo della card (barra dei Preferiti):
+        // il testo di .hk-state contiene anche i due span nascosti con lo stato grezzo. null = card senza testo scelto
+        function riga(card) { const m = di(card); return m ? N.riga(m) : null; }
+
+        // ------------------------------------------------------------ card di interruttori, tapparelle e simili: solo le parole
+        const CON_PAROLE = ['type-switch', 'type-input_boolean', 'type-cover', 'type-lock', 'type-fan'];
+        function generica(card) {
+            if (card.hasAttribute('data-gruppo')) return false;
+            const cl = card.classList;
+            for (let i = 0; i < CON_PAROLE.length; i++) if (cl.contains(CON_PAROLE[i])) return true;
+            return false;
+        }
+        const statoClasse = card => { const m = card.className.match(/\bstate-([a-zA-Z0-9_]+)/); return (m ? m[1] : (card.getAttribute('data-state') || '')).toLowerCase(); };
+        // la parola scelta per uno stato di un'entita' (per i widget di prese e tapparelle e per i gruppi), o null
+        function parola(id, stato) {
+            const f = id ? F[id] : undefined;
+            if (!f || !f.s) return null;
+            const m = N.mostra({ s: f.s }, stato, '');
+            return m ? m.testo : null;
+        }
+        function togliParola(card, el, rimetti, stato) {
+            if (card.hasAttribute('data-vm-s')) card.removeAttribute('data-vm-s');
+            if (card.hasAttribute('data-vm-st')) card.removeAttribute('data-vm-st');
+            // sulla card era rimasta la mia parola di uno stato di prima e la pagina non ha riscritto: torna lo stato, come lo scrive lei
+            if (rimetti) el.textContent = stato;
+        }
+        function sistemaGenerica(card, f) {
+            const el = card.querySelector('.hk-state');
+            if (!el) return;
+            const attuale = el.textContent.trim(), mio = card.getAttribute('data-vm-s'), sp0 = el.firstElementChild;
+            // la parola scritta da me sta in uno span suo: se c'e' ancora, dopo di me la pagina non ha riscritto niente
+            const miaParola = mio !== null && attuale === mio && el.childNodes.length === 1 && !!sp0 && sp0.classList.contains('vm-parola');
+            let stato = statoClasse(card);
+            if (card.classList.contains('type-cover')) {
+                // la tapparella al tocco scrive subito 'Aperta' o 'Chiusa' senza cambiare la classe: vale quello che la pagina ha scritto
+                const p = attuale.toLowerCase();
+                if (miaParola) stato = card.getAttribute('data-vm-st') || stato;
+                else if (p === 'chiusa' || p === 'closed') stato = 'closed';
+                else if (p === 'aperta' || p === 'open') stato = 'open';
+            }
+            const m = N.mostra({ s: f.s }, stato, '');
+            if (!m) { togliParola(card, el, miaParola, stato); return; }
+            const sp1 = el.firstElementChild;
+            if (attuale === m.testo && mio === m.testo && el.childNodes.length === 1 && sp1 && sp1.classList.contains('vm-parola')) {      // gia' a posto
+                if (card.getAttribute('data-vm-st') !== stato) card.setAttribute('data-vm-st', stato);
+                return;
+            }
+            // la pagina mostra una percentuale (60%, 40%): e' un'informazione in piu', resta lei
+            if (/^\d{1,3}\s?%$/.test(attuale) && attuale !== mio) { togliParola(card, el, false, stato); return; }
+            let sp = el.firstElementChild;
+            if (sp && el.childNodes.length === 1 && sp.classList.contains('vm-parola')) { if (sp.textContent !== m.testo) sp.textContent = m.testo; }
+            else {
+                sp = document.createElement('span'); sp.className = 'vm-parola'; sp.setAttribute('data-no-tr', ''); sp.textContent = m.testo;
+                el.textContent = ''; el.appendChild(sp);
+            }
+            if (mio !== m.testo) card.setAttribute('data-vm-s', m.testo);
+            if (card.getAttribute('data-vm-st') !== stato) card.setAttribute('data-vm-st', stato);
+        }
+        const osservate = new WeakSet();
+        const oss = new MutationObserver(recs => {
+            const toccate = [];
+            for (let i = 0; i < recs.length; i++) {
+                const t = recs[i].target, el = t.nodeType === 1 ? t : t.parentElement;
+                const card = el && el.closest ? el.closest('.hk-card') : null;
+                if (card && toccate.indexOf(card) < 0) toccate.push(card);
+            }
+            toccate.forEach(card => { try { sistema(card); } catch (e) {} });
+        });
+        // la chiamano le viste prima di leggere la card: la parola e' gia' quella scelta, senza aspettare l'osservatore
+        function sistema(card) {
+            const f = formatoDi(card);
+            if (!f || !f.s || !generica(card)) return;
+            sistemaGenerica(card, f);
+        }
+        // una card (anche la copia messa in un avviso) comincia a seguire le scelte
+        function collega(card) {
+            if (!card || !card.classList) return;
+            const f = formatoDi(card);
+            if (!f) return;
+            if (card.classList.contains('type-sensor')) { sensoreDaCard(card); return; }
+            if (!f.s || !generica(card)) return;
+            sistemaGenerica(card, f);
+            if (osservate.has(card)) return;
+            osservate.add(card);
+            const el = card.querySelector('.hk-state');
+            if (el) oss.observe(el, { childList: true, characterData: true, subtree: true });
+            oss.observe(card, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // ------------------------------------------------------------ finestra del sensore, storico, gruppi
+        function scriviFisso(el, testo) {            // testo gia' nella lingua giusta: il traduttore non lo deve toccare
+            if (!el) return;
+            const sp = el.firstElementChild;
+            if (sp && el.childNodes.length === 1 && sp.hasAttribute('data-no-tr')) { if (sp.textContent !== testo) sp.textContent = testo; return; }
+            const n = document.createElement('span'); n.setAttribute('data-no-tr', ''); n.textContent = testo;
+            el.textContent = ''; el.appendChild(n);
+        }
+        // valore grande e unita' della finestra del sensore (anche quando sta dentro la card allargata)
+        function finestra(card) {
+            const m = di(card);
+            if (!m) {
+                // lo stato di adesso non ha un testo scelto: se nella finestra era rimasta l'unita' scritta da me, torna quella della card
+                const un = document.getElementById('sensor-modal-unit');
+                if (un && un.firstElementChild && card && card.querySelector) un.textContent = unitaCard(card);
+                return;
+            }
+            scriviFisso(document.getElementById('sensor-modal-value'), m.testo);
+            scriviFisso(document.getElementById('sensor-modal-unit'), m.unita);
+        }
+        // un valore del grafico (Min, Media, Max, fumetto) col formato dell'entita'; null = come sempre
+        function storico(id, v, binario, unita) { const f = id ? F[id] : undefined; return f ? N.storico(f, v, !!binario, unita || '') : null; }
+        // riga di un membro nel pannello di un gruppo: il testo scelto, con la percentuale di luci e tapparelle come fa la pagina
+        function membro(m, st) {
+            const f = m && m.entity_id ? F[m.entity_id] : undefined;
+            if (!f || !st) return null;
+            const a = st.a || {};
+            if (m.domain === 'sensor' || m.domain === 'binary_sensor') { const r = N.mostra(f, st.state, a.unit_of_measurement || m.unita || ''); return r ? N.riga(r) : null; }
+            const t = parola(m.entity_id, st.state);
+            if (t === null) return null;
+            const s = String(st.state || '').toLowerCase();
+            if (m.domain === 'light' && s === 'on' && typeof a.brightness === 'number') return t + ' ' + Math.round(a.brightness / 255 * 100) + '%';
+            if (m.domain === 'cover' && s === 'open' && typeof a.current_position === 'number' && a.current_position > 0 && a.current_position < 100) return t + ' ' + a.current_position + '%';
+            return t;
+        }
+
+        // ------------------------------------------------------------ avvio: le card ci sono gia' tutte e la pagina e' ancora coperta dal logo
+        const tutte = document.querySelectorAll('.hk-card[data-id]');
+        for (let i = 0; i < tutte.length; i++) { try { collega(tutte[i]); } catch (e) {} }
+
+        // le funzioni che la pagina chiama: un errore qui dentro non deve mai fermare un comando, il polling o un avviso
+        const protetta = (fn, nome) => function () {
+            try { return fn.apply(null, arguments); }
+            catch (e) { try { console.warn('[valori] ' + nome, e); } catch (e2) {} return null; }
+        };
+        api.sensore = protetta(sensore, 'sensore'); api.di = protetta(di, 'di'); api.riga = protetta(riga, 'riga'); api.parola = protetta(parola, 'parola');
+        api.sistema = protetta(sistema, 'sistema'); api.collega = protetta(collega, 'collega'); api.finestra = protetta(finestra, 'finestra');
+        api.storico = protetta(storico, 'storico'); api.membro = protetta(membro, 'membro');
+        api.attivo = true;
+    } catch (e) {
+        try { console.warn('[valori]', e); } catch (e2) {}
+    }
+})();
+    </script>{% endif %}
+
     <script>
 
 // =====================================================================
@@ -9514,6 +10054,7 @@ setInterval(fetchRealWeather, 300000);
             // prima si forzava un ricalcolo della pagina per OGNUNA delle stanze, anche per quelle gia' nascoste
             document.querySelectorAll('.room-section').forEach(s => { if (!s.classList.contains('active') && s.id !== roomId) return; s.classList.remove('active'); s.style.animation = 'none'; s.offsetHeight; s.style.animation = null; });
             document.getElementById(roomId).classList.add('active');
+            if (window.whViste && window.whViste.posto) window.whViste.posto();   // VISTA PER STANZA (26/11/2026): e' cambiato il posto in vista
             setTimeout(() => aggiornaTelecamere(true), 0);   // le telecamere della stanza aperta, subito
             window.scrollTo({ top: 0, behavior: 'smooth' });
             
@@ -10424,6 +10965,7 @@ const entityId = card.dataset.id;
                             if (card.classList.contains('type-sensor')) {
                                 const v = card.querySelector('.sensor-value');
                                 if (v && stateObj.state !== undefined && stateObj.state !== null) v.innerText = stateObj.state;
+                                if (window.whValori) whValori.sensore(card, stateObj.state);   // [VALORE MOSTRATO] il testo scelto segue lo stato
                                 return;
                             }
                             card.className = card.className.replace(/\bstate-[a-zA-Z0-9_]+\b/g, '').trim(); 
@@ -10885,6 +11427,7 @@ document.getElementById('volume-slider').addEventListener('change', (e) => {
             document.getElementById('sensor-modal-name').innerText = (card.querySelector('.hk-name') || {}).innerText || 'Sensore';
             document.getElementById('sensor-modal-value').innerText = (card.querySelector('.sensor-value') || {}).innerText || '--';
             document.getElementById('sensor-modal-unit').innerText = sensorModalUnit;
+            if (window.whValori) whValori.finestra(card);   // [VALORE MOSTRATO] valore e unita' come sulla card
             sensorRangeHours = 24;
             document.querySelectorAll('#sensor-ranges .sensor-range').forEach(b => b.classList.toggle('active', b.dataset.hours === '24'));
             document.getElementById('sensor-chart').innerHTML = '';
@@ -11016,9 +11559,13 @@ document.getElementById('volume-slider').addEventListener('change', (e) => {
             // Statistiche
             const avg = vs.reduce((a, b) => a + b, 0) / vs.length;
             const u = sensorModalUnit ? ' ' + sensorModalUnit : '';
-            sMin.innerText = isBinary ? (dmin ? 'On' : 'Off') : fmtSensorVal(dmin) + u;
-            sMax.innerText = isBinary ? (dmax ? 'On' : 'Off') : fmtSensorVal(dmax) + u;
-            sAvg.innerText = isBinary ? Math.round(avg * 100) + '% On' : fmtSensorVal(avg) + u;
+            // [VALORE MOSTRATO] Min, Media e Max col formato scelto per questo sensore (testi di acceso e spento, durata,
+            // decimali, unita'); senza scelta (null) restano come sempre
+            const vmS = (v, bin) => { const t = window.whValori ? whValori.storico(sensorModalEntity, v, bin, sensorModalUnit) : null; return typeof t === 'string' ? t : null; };
+            const vmMin = vmS(dmin, isBinary), vmMax = vmS(dmax, isBinary), vmAvg = isBinary ? vmS(1, true) : vmS(avg, false);
+            sMin.innerText = vmMin !== null ? vmMin : (isBinary ? (dmin ? 'On' : 'Off') : fmtSensorVal(dmin) + u);
+            sMax.innerText = vmMax !== null ? vmMax : (isBinary ? (dmax ? 'On' : 'Off') : fmtSensorVal(dmax) + u);
+            sAvg.innerText = isBinary ? Math.round(avg * 100) + '% ' + (vmAvg !== null ? vmAvg : 'On') : (vmAvg !== null ? vmAvg : fmtSensorVal(avg) + u);
 
             // Animazione: la linea si disegna, l'area sfuma dentro
             const len = line.getTotalLength();
@@ -11047,7 +11594,10 @@ document.getElementById('volume-slider').addEventListener('change', (e) => {
                 const box = svg.parentElement.getBoundingClientRect();
                 tip.style.left = ((rect.left - box.left) + p[0] * (rect.width / m.W)) + 'px';
                 tip.style.top = ((rect.top - box.top) + p[1] * (rect.height / m.H)) + 'px';
-                const valTxt = m.isBinary ? (dp.v >= 0.5 ? 'On' : 'Off') : fmtSensorVal(dp.v) + (sensorModalUnit ? ' ' + sensorModalUnit : '');
+                // [VALORE MOSTRATO] col formato scelto per questo sensore (finisce in innerHTML: i segni si proteggono)
+                const vmTip = window.whValori ? whValori.storico(sensorModalEntity, m.isBinary ? (dp.v >= 0.5 ? 1 : 0) : dp.v, m.isBinary, sensorModalUnit) : null;
+                const valTxt = typeof vmTip === 'string' ? vmTip.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    : (m.isBinary ? (dp.v >= 0.5 ? 'On' : 'Off') : fmtSensorVal(dp.v) + (sensorModalUnit ? ' ' + sensorModalUnit : ''));
                 tip.innerHTML = valTxt + '<small>' + fmtSensorTimeFull(dp.t) + '</small>';
                 tip.style.display = 'block';
             };
@@ -11164,6 +11714,7 @@ document.body.addEventListener('touchmove', function(e) {
             btn.classList.add('active'); 
             roomSection.querySelectorAll('.sub-room-content').forEach(c => c.classList.remove('active'));
             document.getElementById(contentId).classList.add('active');
+            if (window.whViste && window.whViste.posto) window.whViste.posto();   // VISTA PER STANZA (26/11/2026): e' cambiato il posto in vista
             window.dispatchEvent(new Event('resize'));
             setTimeout(() => aggiornaTelecamere(true), 0);   // le telecamere della zona aperta, subito
         }
@@ -11614,6 +12165,7 @@ function setTimerPreset(minutes) {
                         clone.style.width = '100%';
                         clone.style.minHeight = '115px'; // Mantiene l'altezza elegante
                         cardContainer.appendChild(clone);
+                        if (window.whValori) whValori.collega(clone);   // [VALORE MOSTRATO] anche la copia nell'avviso segue le scelte
                     } else {
                         cardContainer.style.display = 'none';
                     }
@@ -11682,6 +12234,7 @@ function setTimerPreset(minutes) {
                         if (valSpan && newState !== undefined && newState !== null && String(newState) !== '' && valSpan.textContent !== String(newState)) {
                             valSpan.innerText = newState;
                         }
+                        if (window.whValori) whValori.sensore(card, newState);   // [VALORE MOSTRATO] il testo scelto segue lo stato
                         return; // Ferma l'esecuzione qui per questa card, ignora il "100%"
                     }
                     // --- FINE FIX SENSORI ---
@@ -11879,7 +12432,9 @@ if (newState === 'off' || newState === 'closed') {
 // a posto (un comando piu' recente ha gia' cambiato la posizione mostrata).
 const coverSeq = {};
 function coverPrima(id) {
-    const carte = (whCard.di(id) || []).map(c => [c, c.dataset.position, (c.querySelector('.hk-state') || {}).innerText]);
+    // [VALORE MOSTRATO] se la card mostra una parola scelta si ricorda lo STATO (data-vm-st: 'open' / 'closed'), non la parola:
+    // rimessa com'e', una parola come «Aperta» scelta per la tapparella chiusa verrebbe letta al contrario
+    const carte = (whCard.di(id) || []).map(c => [c, c.dataset.position, c.getAttribute('data-vm-st') || (c.querySelector('.hk-state') || {}).innerText]);
     const p = carte.length ? parseInt(carte[0][1], 10) : NaN;
     coverSeq[id] = (coverSeq[id] || 0) + 1;
     return { seq: coverSeq[id], carte: carte, pos: isNaN(p) ? null : p };
@@ -13240,7 +13795,9 @@ function renderSidebarSensors() {
         if(card) {
             const name = card.querySelector('.hk-name').innerText;
             const stateEl = card.querySelector('.hk-state');
-            const state = stateEl ? stateEl.innerText : '--';
+            // [VALORE MOSTRATO] per un sensore col testo scelto si copia quello (dentro .hk-state c'e' anche lo stato grezzo, nascosto)
+            const vmR = window.whValori ? whValori.riga(card) : null;
+            const state = stateEl ? (typeof vmR === 'string' && vmR ? vmR.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : stateEl.innerText) : '--';
             const iconHtml = card.querySelector('.hk-icon-wrapper').innerHTML;
             
             // Salviamo il nodo del testo per osservarlo
@@ -13270,7 +13827,7 @@ function renderSidebarSensors() {
                 
                 if(match) {
                     const valEl = document.getElementById(`sidebar-val-${match.id}`);
-                    if(valEl) valEl.innerText = targetNode.innerText;
+                    if(valEl) valEl.innerText = (window.whValori && whValori.riga(targetNode.closest('.hk-card'))) || targetNode.innerText;   // [VALORE MOSTRATO]
                     
                     // Effetto flash sul bordo quando cambia il valore!
                     const miniCard = document.getElementById(`sidebar-sensor-${match.id}`);
@@ -15908,6 +16465,7 @@ function hkOsserva(card) {
             if (card.classList.contains('type-sensor')) {
                 const v = card.querySelector('.sensor-value'), m = document.getElementById('sensor-modal-value');
                 if (v && m) m.textContent = v.textContent;
+                if (window.whValori) whValori.finestra(card);   // [VALORE MOSTRATO] valore e unita' come sulla card
                 card.dataset.firma = f; return;
             }
             // il pannello del lettore multimediale si aggiorna da solo (sync Sonos, tasto play dal polling): ricostruirlo a ogni
@@ -16004,12 +16562,16 @@ function hkOsserva(card) {
 (function () {
     'use strict';
     const CHIAVE = 'core_vista_grande';
+    const CHIAVE_STANZE = 'core_vista_stanze';      // VISTA PER STANZA (26/11/2026): { chiave del posto: 'card' | 'plancia' | 'cruscotto' }
     const NOMI = ['card', 'plancia', 'cruscotto'];
     const GRANDE = window.matchMedia('(min-width: 1024px)');
     const T = t => (window.WH_T ? window.WH_T(t) : t);
     const viste = {};                  // nome -> definizione
     const condivisi = {};              // helper che la Plancia mette a disposizione delle altre viste (el, icona, cursore, MODI, BINARI...)
-    let attiva = null;                 // vista costruita adesso (null = card)
+    // VISTA PER STANZA (26/11/2026): non c'e' piu' UNA vista per tutta la pagina: ogni griglia (stanza o zona) ha la sua
+    const nomi = new Map();            // griglia -> nome della vista costruita li' (assente = card)
+    const accese = new Set();          // viste con almeno una griglia costruita: quando una resta senza, si spegne (distruggi)
+    let possibili = false;             // su questo dispositivo, adesso, qualche posto puo' avere una vista (schermo grande e non tutto Card)
     const contenitori = new Map();     // griglia -> contenitore .wh-vista
     const osservatori = new Map();     // griglia -> MutationObserver
     const firme = new WeakMap();       // card -> firma dell'ultimo aggiornamento
@@ -16028,8 +16590,50 @@ function hkOsserva(card) {
 
     function scelta() { const v = leggi(CHIAVE); return NOMI.includes(v) ? v : 'card'; }
     function segnaposto(nome) { const d = viste[nome]; return !d || !!d.segnaposto || typeof d.costruisci !== 'function'; }
-    function effettiva() { const s = scelta(); return (GRANDE.matches && s !== 'card' && !segnaposto(s)) ? s : null; }
+    function efficace(v) { return (GRANDE.matches && v !== 'card' && !segnaposto(v)) ? v : null; }
+    function effettiva() { return efficace(scelta()); }       // la vista delle Impostazioni: quella di ogni stanza che non ne ha una sua
     const rimuovi = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+    // ------------------------------------------------------------ VISTA PER STANZA (26/11/2026)
+    // Ogni posto (la parte "Principale" di una stanza, chiave = nome della stanza; una zona, chiave = 'Stanza/Zona': le stesse
+    // chiavi dell'ordine delle card) puo' avere una vista sua su QUESTO dispositivo: localStorage 'core_vista_stanze' =
+    // { chiave: 'card' | 'plancia' | 'cruscotto' }. Chi non ha una scelta segue: la zona la sua stanza, la stanza le
+    // Impostazioni (core_vista_grande). Senza nessuna scelta tutto e' come prima. La scelta si fa dal tastino .wh-vs-tasto
+    // nella testata della stanza (menu #wh-vs-menu, piu' sotto). Sotto i 1024 px non vale niente di tutto questo.
+    const stanze = Object.create(null);
+    let memoriaStanze = true;          // la memoria del browser funziona (se un salvataggio fallisce, es. navigazione privata, valgono le scelte tenute qui)
+    function leggiStanze() {
+        if (!memoriaStanze) return;
+        let t;
+        try { t = localStorage.getItem(CHIAVE_STANZE); } catch (e) { return; }
+        Object.keys(stanze).forEach(k => { delete stanze[k]; });
+        if (t === null) return;                       // niente di salvato
+        try {
+            const o = JSON.parse(t);
+            if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && /^[a-z]{1,20}$/.test(o[k])) stanze[k] = o[k]; });
+        } catch (e) {}
+    }
+    function salvaStanze() {
+        try {
+            if (Object.keys(stanze).length) localStorage.setItem(CHIAVE_STANZE, JSON.stringify(stanze)); else localStorage.removeItem(CHIAVE_STANZE);
+            memoriaStanze = true;
+        } catch (e) { memoriaStanze = false; }
+    }
+    leggiStanze();
+    function sceltaPosto(chiave) { const v = chiave ? stanze[chiave] : ''; return (typeof v === 'string' && NOMI.includes(v)) ? v : ''; }
+    // el = .sub-room-content -> { chiave del posto, nome della stanza }
+    function postoDi(el) {
+        const sez = el.closest('.room-section'), g = el.querySelector(':scope > .grid-hk');
+        return { chiave: el.dataset.whPosto || (g ? g.dataset.chiave : '') || '', stanza: (sez && sez.dataset.whStanza) || '' };
+    }
+    // la vista scelta per un posto: la sua, altrimenti (zona) quella della stanza, altrimenti quella delle Impostazioni
+    function vistaPosto(el) {
+        const p = postoDi(el);
+        return sceltaPosto(p.chiave) || (p.stanza !== p.chiave ? sceltaPosto(p.stanza) : '') || scelta();
+    }
+    function effettivaDi(grid) { const el = grid.closest('.sub-room-content'); return el ? efficace(vistaPosto(el)) : effettiva(); }
+    function inUso(nome) { for (const n of nomi.values()) if (n === nome) return true; return false; }
+    function vistaCard(card) { const g = card.closest('.grid-hk'); return (g && nomi.get(g)) || null; }
 
     // ------------------------------------------------------------ storico del server (24 h, /api/sensor_history): in comune fra le viste
     const GIORNO = 24 * 3600e3;
@@ -16208,6 +16812,11 @@ function hkOsserva(card) {
             // le card dei sensori non hanno classi state-*: il valore grezzo dice se il sensore e' fermo
             if (v === 'unavailable' || v === 'unknown' || v === 'None') { out.stato = out.stato || v; out.nonDisponibile = true; v = ''; }
             out.sensore = { valore: v, unita: u, numero: num(v), classe: d.classe || '', binario: out.dominio === 'binary_sensor' || (v === 'on' || v === 'off') && !u };
+            // [VALORE MOSTRATO] testo e unita' scelti dall'installatore per questo sensore ({ tipo, testo, unita }): i widget li
+            // mostrano al posto del valore; valore, numero e binario restano quelli grezzi (archi, tendenze, storico)
+            // (se l'installatore ha scelto un testo anche per 'unavailable', per i widget il sensore non e' piu' "non disponibile")
+            const vm = window.whValori ? whValori.di(card) : null;
+            if (vm) { out.sensore.mostra = vm; out.sensore.vmId = id; out.nonDisponibile = false; }
         } else if (tipo === 'switch') {
             out.presa = { classe: d.classe || '', potenza: num(d.potenza) };
         }
@@ -16225,7 +16834,7 @@ function hkOsserva(card) {
         // attributo in piu' (il pannello ospitato dalle card allargate, che osserva quegli attributi, si rifa'
         // solo ai cambi di stato, come prima). All'attivazione di una vista parte subito un sync che annota.
         const scrivi = (card, k, v) => { v = (v === undefined || v === null) ? '' : String(v); if (card.dataset[k] !== v) card.dataset[k] = v; };
-        if (!attiva) {
+        if (!nomi.size) {
             // consumo delle prese: data-potenza c'e' gia' su ogni card switch dal primo disegno, quindi segue il polling
             // anche senza vista attiva (prima restava quello del primo disegno); nessun attributo in piu' (02/10/2026)
             const w = a.current_power_w !== undefined ? a.current_power_w : a.power;
@@ -16234,6 +16843,12 @@ function hkOsserva(card) {
         }
         cards.forEach(card => {
             const cl = card.classList;
+            // VISTA PER STANZA (26/11/2026): la card di un posto in vista Card resta com'era (solo il consumo della presa, come
+            // qui sopra), anche se in altre stanze c'e' una vista
+            if (!nomi.has(card.closest('.grid-hk'))) {
+                if (cl.contains('type-switch') && card.hasAttribute('data-potenza')) { const w = a.current_power_w !== undefined ? a.current_power_w : a.power; scrivi(card, 'potenza', (typeof w === 'number') ? w : ''); }
+                return;
+            }
             if (cl.contains('type-cover')) {
                 if (a.current_position !== undefined && a.current_position !== null) scrivi(card, 'position', Math.round(a.current_position));
                 if (a.device_class) scrivi(card, 'classe', a.device_class);
@@ -16291,14 +16906,15 @@ function hkOsserva(card) {
         return pezzi.join('|');
     }
     function aggiornaCard(card, forza) {
+        if (window.whValori) whValori.sistema(card);   // [VALORE MOSTRATO] il testo scelto per una card generica e' gia' sulla card quando la si legge
         ricorda(card);
-        if (!attiva) return;
-        const grid = card.closest('.grid-hk');
-        if (!grid || !contenitori.has(grid)) return;
+        if (!nomi.size) return;
+        const grid = card.closest('.grid-hk'), nome = grid ? nomi.get(grid) : null;      // VISTA PER STANZA: la vista e' quella della griglia della card
+        if (!nome || !contenitori.has(grid)) return;
         const f = firma(card);
         if (!forza && firme.get(card) === f) return;
         firme.set(card, f);
-        const def = viste[attiva];
+        const def = viste[nome];
         try { def.aggiorna(card.dataset.id, card); } catch (e) { console.warn('[viste] aggiorna', e); }
     }
     function cambiata(id) {
@@ -16317,6 +16933,7 @@ function hkOsserva(card) {
         cont.className = 'wh-vista'; cont.dataset.vista = nome; cont.dataset.chiave = grid.dataset.chiave || '';
         grid.insertAdjacentElement('afterend', cont);
         contenitori.set(grid, cont);
+        nomi.set(grid, nome); accese.add(nome);
         const cards = Array.from(grid.children).filter(c => c.classList && c.classList.contains('hk-card') && c.dataset.id);
         cards.forEach(c => { ricorda(c); firme.set(c, firma(c)); });
         try { def.costruisci(cont, cards, { chiave: grid.dataset.chiave || '', griglia: grid }); } catch (e) { console.warn('[viste] costruisci', e); }
@@ -16340,29 +16957,41 @@ function hkOsserva(card) {
         giro = requestAnimationFrame(() => {
             giro = 0;
             if (document.body.classList.contains('modifica')) return;        // si stanno spostando le card: si rifa' al Fine
-            if (attiva) daRifare.forEach(grid => { if (grid.isConnected) costruisciGriglia(grid, attiva); else { const c = contenitori.get(grid); if (c) c.remove(); contenitori.delete(grid); } });
-            daRifare.clear();
+            if (daRifare.size) {      // VISTA PER STANZA: ogni griglia si rifa' con la vista del suo posto (o si smonta, se li' ci sono le card)
+                daRifare.forEach(grid => { const n = grid.isConnected ? effettivaDi(grid) : null; if (n) costruisciGriglia(grid, n); else smontaGriglia(grid); });
+                daRifare.clear();
+                rilascia(); segna();
+            }
             sporche.forEach(card => aggiornaCard(card, false));
             sporche.clear();
         });
     }
-    function costruisci(nome) {
-        attiva = nome;
-        griglie().forEach(grid => costruisciGriglia(grid, nome));
-        if (typeof whIcone === 'function') whIcone();
+    // VISTA PER STANZA (26/11/2026): si costruisce e si smonta una griglia alla volta (prima: tutte insieme, con la stessa vista)
+    function smontaGriglia(grid) {
+        const c = contenitori.get(grid);
+        if (c) { const r = c.nextElementSibling; if (r && r.classList.contains('wv-nascosti')) r.remove(); c.remove(); }   // con la sua riga dei nascosti
+        contenitori.delete(grid); nomi.delete(grid); daRifare.delete(grid);
+        const o = osservatori.get(grid); if (o) { o.disconnect(); osservatori.delete(grid); }
+    }
+    // una vista rimasta senza griglie si spegne (Personalizza, timer e osservatori suoi): e' il distruggi() di prima, per vista
+    function rilascia() {
+        accese.forEach(n => {
+            if (inUso(n)) return;
+            accese.delete(n);
+            const def = viste[n];
+            try { if (def && typeof def.distruggi === 'function') def.distruggi(); } catch (e) { console.warn('[viste] distruggi', e); }
+        });
     }
     function distruggi() {
-        if (!attiva) return;
-        const def = viste[attiva];
-        try { if (def && typeof def.distruggi === 'function') def.distruggi(); } catch (e) { console.warn('[viste] distruggi', e); }
+        Array.from(nomi.keys()).forEach(smontaGriglia);
         contenitori.forEach(c => c.remove()); contenitori.clear();
         osservatori.forEach(o => o.disconnect()); osservatori.clear();
         sporche.clear(); daRifare.clear();
-        attiva = null;
+        rilascia();
     }
     // ------------------------------------------------------------ riordino dalla Plancia: le card prendono l'ordine dei widget e si salva come "Sposta le card"
     function grigliaDi(cont) { let g = null; contenitori.forEach((c, grid) => { if (c === cont) g = grid; }); return g; }
-    function ricostruisciGriglia(grid) { if (attiva && grid && grid.isConnected) { costruisciGriglia(grid, attiva); if (typeof whIcone === 'function') whIcone(); } }
+    function ricostruisciGriglia(grid) { const n = grid ? nomi.get(grid) : null; if (n && grid.isConnected) { costruisciGriglia(grid, n); if (typeof whIcone === 'function') whIcone(); } }
     function riordina(grid, ids) {
         if (!grid || !Array.isArray(ids)) return false;
         const cards = Array.from(grid.children).filter(c => c.classList && c.classList.contains('hk-card') && c.dataset.id);
@@ -16396,13 +17025,49 @@ function hkOsserva(card) {
         }
         return true;
     }
+    // VISTA PER STANZA (26/11/2026): gli attributi che il CSS legge. Ogni .sub-room-content dice la vista del suo posto; ogni
+    // .room-section quella del posto aperto al suo interno (data-wh-vista: tastini di Personalizza), quella della stanza
+    // (data-wh-testata: la testata del Cruscotto, che cosi' non cambia passando da una zona all'altra) e se nel posto aperto
+    // ci sono dispositivi (data-wh-scelta: si puo' scegliere la vista); <html> tiene la classe del posto in vista, come
+    // quando la vista era una sola.
+    // Risponde true se ha cambiato una vista gia' scritta (non la prima scrittura, all'avvio): serve ad applica() per avvisare la pagina.
+    function segna() {
+        const pred = effettiva() || 'card';
+        let cambiato = false;
+        const metti = (el, k, n) => { if (el.dataset[k] === n) return; if (el.dataset[k] !== undefined) cambiato = true; el.dataset[k] = n; };
+        document.querySelectorAll('.room-section').forEach(sez => {
+            let v = pred, t = pred, conGriglia = false;     // Energia, Calendari: non sono stanze, seguono le Impostazioni come prima
+            if (sez.dataset.whStanza !== undefined) {
+                v = 'card';
+                t = efficace(sceltaPosto(sez.dataset.whStanza) || scelta()) || 'card';
+                sez.querySelectorAll('.sub-room-content').forEach(el => {
+                    const n = efficace(vistaPosto(el)) || 'card';
+                    metti(el, 'whVista', n);
+                    if (el.classList.contains('active')) { v = n; conGriglia = !!el.querySelector(':scope > .grid-hk'); }
+                });
+            }
+            metti(sez, 'whVista', v); metti(sez, 'whTestata', t);
+            if (conGriglia !== sez.hasAttribute('data-wh-scelta')) { if (conGriglia) sez.setAttribute('data-wh-scelta', ''); else sez.removeAttribute('data-wh-scelta'); }
+        });
+        const inVista = document.querySelector('.room-section.active'), v = inVista ? inVista.dataset.whVista : pred, h = document.documentElement;
+        NOMI.forEach(n => h.classList.toggle('wh-vista-' + n, n !== 'card' && n === v));      // (la classe segue gli attributi: da sola non conta come cambiamento)
+        return cambiato;
+    }
     function applica() {
-        const nome = effettiva();
-        const h = document.documentElement;
-        NOMI.forEach(n => { if (n !== nome) h.classList.remove('wh-vista-' + n); });
-        if (nome === attiva) { if (nome) h.classList.add('wh-vista-' + nome); return; }
-        distruggi();
-        if (nome) { h.classList.add('wh-vista-' + nome); costruisci(nome); }
+        possibili = GRANDE.matches && (scelta() !== 'card' || Object.keys(stanze).length > 0);
+        const segni = segna();         // prima gli attributi (il CSS nasconde le card dei posti con una vista), poi i widget
+        let cambiate = 0;
+        griglie().forEach(grid => {
+            const n = effettivaDi(grid);
+            if ((nomi.get(grid) || null) === n) return;
+            cambiate++;
+            if (n) costruisciGriglia(grid, n); else smontaGriglia(grid);
+        });
+        Array.from(nomi.keys()).forEach(grid => { if (!grid.isConnected) { smontaGriglia(grid); cambiate++; } });      // griglie uscite dalla pagina
+        rilascia();
+        if (!cambiate && !segni) return;     // niente di nuovo (segni: e' cambiata solo la testata di un posto senza dispositivi)
+        if (typeof whIcone === 'function') whIcone();
+        seguiPersonalizza();
         disegnaTessere();
         try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     }
@@ -16411,8 +17076,39 @@ function hkOsserva(card) {
         scrivi(CHIAVE, nome);
         applica();
         disegnaTessere();
-        // le card vengono annotate (posizione, temperature, brano...) solo con una vista attiva: un sync subito
-        if (attiva && typeof syncNativeDevices === 'function') { try { syncNativeDevices(); } catch (e) {} }
+        // le card vengono annotate (posizione, temperature, brano...) solo dove c'e' una vista: un sync subito
+        if (nomi.size && typeof syncNativeDevices === 'function') { try { syncNativeDevices(); } catch (e) {} }
+    }
+    // VISTA PER STANZA: la scelta di un posto (nome vuoto = nessuna: torna a seguire la stanza o le Impostazioni)
+    function impostaPosto(chiave, nome) {
+        if (!chiave) return;
+        leggiStanze();                                // un'altra scheda sullo stesso dispositivo puo' aver salvato (o tolto) altre scelte: si parte da quelle
+        if (nome && NOMI.includes(nome)) stanze[chiave] = nome; else delete stanze[chiave];
+        salvaStanze();
+        applica();
+        if (nomi.size && typeof syncNativeDevices === 'function') { try { syncNativeDevices(); } catch (e) {} }
+    }
+    // il posto in vista adesso: la zona aperta della stanza aperta, la sua griglia (se ha dispositivi) e la vista costruita li'
+    function postoInVista() {
+        const sez = document.querySelector('.room-section.active'), el = sez ? sez.querySelector('.sub-room-content.active') : null;
+        const g = el ? el.querySelector(':scope > .grid-hk') : null;
+        return { el, griglia: g, nome: (g && nomi.get(g)) || null };
+    }
+    // la vista "di adesso" (rimando delle Impostazioni, whViste.attuale): quella del posto in vista; dove non ci sono
+    // dispositivi (3D, pagina web, Energia) quella delle Impostazioni, com'era, se e' costruita in qualche stanza (in una
+    // casa senza nessuna griglia resta com'era: li' non ci sono scelte per stanza)
+    function vistaInVista() {
+        const p = postoInVista(); if (p.griglia) return p.nome;
+        const e = effettiva();
+        return (e && (inUso(e) || !griglie().length)) ? e : null;
+    }
+    // la chiamano switchRoom e switchSubRoom: e' cambiata la stanza o la zona in vista
+    function posto() {
+        chiudiMenuVista();
+        if (!GRANDE.matches) return;       // sotto i 1024 px non c'e' niente da seguire: tutto Card, attributi gia' a posto
+        segna();
+        seguiPersonalizza();
+        disegnaTessere();
     }
     function registra(nome, def) {
         if (!nome || !def) return;
@@ -16423,17 +17119,17 @@ function hkOsserva(card) {
     // uscita dalla modalita' "Sposta le card": l'ordine puo' essere cambiato
     new MutationObserver(() => {
         if (document.body.classList.contains('modifica')) return;
-        if (attiva) { griglie().forEach(g => { if (!contenitori.has(g)) daRifare.add(g); }); if (daRifare.size || sporche.size) programma(); }
+        if (possibili) { griglie().forEach(g => { if (!contenitori.has(g) && effettivaDi(g)) daRifare.add(g); }); if (daRifare.size || sporche.size) programma(); }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // stanze rifatte (3D, nuove griglie): il MutationObserver di whCard non basta, qui si guarda se compaiono griglie nuove
     new MutationObserver(recs => {
-        if (!attiva) return;
+        if (!possibili) return;
         for (let i = 0; i < recs.length; i++) {
             const a = recs[i].addedNodes;
             for (let j = 0; j < a.length; j++) {
                 const n = a[j];
                 if (n.nodeType !== 1) continue;
-                if (n.classList.contains('grid-hk') || n.querySelector('.grid-hk')) { griglie().forEach(g => { if (!contenitori.has(g)) daRifare.add(g); }); programma(); return; }
+                if (n.classList.contains('grid-hk') || n.querySelector('.grid-hk')) { griglie().forEach(g => { if (!contenitori.has(g) && effettivaDi(g)) daRifare.add(g); }); programma(); return; }
             }
         }
     }).observe(document.getElementById('app-wrapper') || document.body, { childList: true, subtree: true });
@@ -16441,7 +17137,7 @@ function hkOsserva(card) {
     // ------------------------------------------------------------ widget visibili (per la pioggia di WeatherEffects)
     function visibili() {
         const out = [];
-        if (!attiva) return out;
+        if (!contenitori.size) return out;
         contenitori.forEach(cont => {
             const sezione = cont.closest('.room-section'); if (sezione && !sezione.classList.contains('active')) return;
             const zona = cont.closest('.sub-room-content'); if (zona && !zona.classList.contains('active')) return;
@@ -16510,12 +17206,13 @@ function hkOsserva(card) {
         menu(card, x, y, opzioni) {
             if (typeof hkApriMenu !== 'function') return;
             const m = document.getElementById('hk-menu');
-            const def = attiva ? viste[attiva] : null;
+            const nome = vistaCard(card), def = nome ? viste[nome] : null;       // VISTA PER STANZA: la vista del posto della card
             if (m) { const pt = m.querySelector('#hk-menu-pannello-tit'), pg = m.querySelector('#hk-menu-pannello'); if (pt) pt.hidden = true; if (pg) { pg.hidden = true; pg.innerHTML = ''; } }   // "Mostra in" solo dai sensori del Cruscotto
             if (m && def && typeof def.menu === 'function') { try { def.menu(card, m, opzioni || {}); } catch (e) { console.warn('[viste] menu', e); } }   // la vista riempie la sezione Stile
             hkApriMenu(card, x, y);
             if (!m || !m.classList.contains('on')) return;
             m.classList.add('da-vista');
+            if (nome) m.dataset.vista = nome; else m.removeAttribute('data-vista');      // il CSS sceglie da qui le frasi (plancia o cruscotto)
             if (opzioni && opzioni.soloStili) m.classList.add('solo-stili');      // dal tastino "stile" di Personalizza: solo le scelte dello stile
             // con le voci in piu' il menu e' piu' alto: si riposiziona come fa hkApriMenu (sopra l'indicatore Home)
             const top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8 - (typeof hkSafeBottom === 'function' ? hkSafeBottom() : 0)));
@@ -16540,7 +17237,18 @@ function hkOsserva(card) {
         return h + '</i>';
     }
     const SPUNTA = '<svg class="spunta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-    function persAttivo() { const d = attiva ? viste[attiva] : null; return (d && d.pers) ? d.pers : null; }
+    // VISTA PER STANZA (26/11/2026): Plancia e Cruscotto possono essere costruite insieme, in stanze diverse. Personalizza resta
+    // una alla volta (la barra e la classe body.wh-personalizza sono una sola) e segue la vista del posto in vista.
+    const personalizzatori = [];
+    function persDi(nome) { const d = nome ? viste[nome] : null; return (d && d.pers) ? d.pers : null; }
+    function persInModo() { for (let i = 0; i < personalizzatori.length; i++) if (personalizzatori[i].inModo()) return personalizzatori[i]; return null; }
+    function seguiPersonalizza() {
+        const p = persInModo(); if (!p) return;
+        const v = postoInVista();
+        if (!v.griglia || v.nome === p.vista) return;       // stessa vista, o posto senza dispositivi (3D, pagina web, Energia): resta com'e'
+        p.attiva(false);
+        const q = persDi(v.nome); if (q) q.attiva(true);    // un'altra vista: si personalizza quella; le card: si esce e basta
+    }
     function creaPersonalizza(cfg) {
         const ordinatori = new Map();      // lista trascinabile -> Sortable (solo in Personalizza)
         let modo = false;
@@ -16549,11 +17257,12 @@ function hkOsserva(card) {
         const contenitori = () => Array.from(document.querySelectorAll(sel));
         const contenitoreAttivo = () => document.querySelector('.room-section.active .sub-room-content.active > ' + sel) || document.querySelector('.room-section.active ' + sel);
         const rigaNascosti = cont => { const n = cont ? cont.nextElementSibling : null; return (n && n.classList.contains('wv-nascosti')) ? n : null; };
-        function pulisciRigheOrfane() { document.querySelectorAll('.wv-nascosti').forEach(n => { const p = n.previousElementSibling; if (!p || !p.matches(sel) || !p.isConnected) n.remove(); }); }
+        function pulisciRigheOrfane() { document.querySelectorAll('.wv-nascosti').forEach(n => { const p = n.previousElementSibling; if (!p || !p.classList.contains('wh-vista') || !p.isConnected) n.remove(); }); }      // VISTA PER STANZA: le righe dell'altra vista (altre stanze) restano
         function imposta(si) {
             si = si !== false;
             if (si === modo) return;
-            if (si && attiva !== cfg.vista) return;                       // solo con la propria vista attiva (schermo grande)
+            if (si && !(inUso(cfg.vista) || (effettiva() === cfg.vista && !griglie().length))) return;      // solo con la propria vista costruita da qualche parte (schermo grande)
+            if (si) personalizzatori.forEach(p => { if (p.vista !== cfg.vista && p.inModo()) p.attiva(false); });      // VISTA PER STANZA: una vista alla volta
             if (si && document.body.classList.contains('modifica') && typeof esciModifica === 'function') esciModifica();
             modo = si;
             document.body.classList.toggle('wh-personalizza', si);
@@ -16650,14 +17359,16 @@ function hkOsserva(card) {
             if (grid) ricostruisciGriglia(grid);
             vibra([20, 30, 20]);
         }
-        function distruggi() { imposta(false); document.querySelectorAll('.wv-nascosti').forEach(n => n.remove()); }
-        return { vista: cfg.vista, attiva: imposta, inModo: () => modo, strumenti, blocca, nascondi, rimetti, aggiornaNascosti, dopoCostruzione, ripristina, distruggi };
+        function distruggi() { imposta(false); pulisciRigheOrfane(); }      // VISTA PER STANZA: le righe delle sue griglie le toglie smontaGriglia, quelle dell'altra vista restano
+        const io = { vista: cfg.vista, attiva: imposta, inModo: () => modo, strumenti, blocca, nascondi, rimetti, aggiornaNascosti, dopoCostruzione, ripristina, distruggi };
+        personalizzatori.push(io);
+        return io;
     }
     // le voci della vista nel menu della card (stile, nascondi, personalizza): si leggono PRIMA che il gestore del menu lo chiuda (fase di cattura)
     const hkMenuEl = document.getElementById('hk-menu');
     if (hkMenuEl) hkMenuEl.addEventListener('click', ev => {
         const b = ev.target.closest('button[data-az^="wv-"]'); if (!b) return;
-        const card = window.hkMenuCard, def = attiva ? viste[attiva] : null, pers = persAttivo(); if (!card || !def || !pers) return;
+        const card = window.hkMenuCard, nome = card ? vistaCard(card) : null, def = nome ? viste[nome] : null, pers = persDi(nome); if (!card || !def || !pers) return;
         if (b.dataset.az === 'wv-stile') { if (typeof def.cambiaStile === 'function') def.cambiaStile(card, b.dataset.stile || ''); }
         else if (b.dataset.az === 'wv-nascondi') pers.nascondi(card, chiaveDi(card));
         else if (b.dataset.az === 'wv-personalizza') setTimeout(() => pers.attiva(true), 0);
@@ -16666,7 +17377,8 @@ function hkOsserva(card) {
     document.addEventListener('click', ev => {
         const b = ev.target.closest && ev.target.closest('.wh-plancia-tasto, .wh-cruscotto-tasto, #imp-plancia-personalizza'); if (!b) return;
         ev.preventDefault(); ev.stopPropagation();
-        const pers = persAttivo(); if (!pers) return;
+        // VISTA PER STANZA: il tastino dice la sua vista; il rimando delle Impostazioni quella del posto in vista (la scrive disegnaTessere)
+        const pers = persDi(b.classList.contains('wh-plancia-tasto') ? 'plancia' : (b.classList.contains('wh-cruscotto-tasto') ? 'cruscotto' : b.dataset.vista)); if (!pers) return;
         if (b.id === 'imp-plancia-personalizza' && typeof impChiudi === 'function') { impChiudi(); setTimeout(() => pers.attiva(true), 480); }
         else pers.attiva(true);
     });
@@ -16675,13 +17387,13 @@ function hkOsserva(card) {
     if (barraEl) barraEl.addEventListener('click', ev => {
         const b = ev.target.closest('button[data-az]'); if (!b) return;
         ev.stopPropagation();
-        const az = b.dataset.az, pers = persAttivo();
+        const az = b.dataset.az, pers = persInModo();
         if (az === 'fine') { if (pers) pers.attiva(false); }
         else if (az === 'ripristina') barraEl.classList.add('conferma');
         else if (az === 'no') barraEl.classList.remove('conferma');
         else if (az === 'si') { barraEl.classList.remove('conferma'); if (pers) pers.ripristina(); }
     });
-    document.addEventListener('keydown', ev => { const pers = persAttivo(); if (ev.key === 'Escape' && pers && pers.inModo()) pers.attiva(false); });
+    document.addEventListener('keydown', ev => { const pers = persInModo(); if (ev.key === 'Escape' && pers) pers.attiva(false); });
 
     // ------------------------------------------------------------ Impostazioni: le tre tessere
     function disegnaTessere() {
@@ -16689,7 +17401,9 @@ function hkOsserva(card) {
         const s = scelta();
         box.querySelectorAll('.imp-vista-tessera').forEach(b => b.setAttribute('aria-pressed', b.dataset.vista === s ? 'true' : 'false'));
         box.dataset.cruscotto = segnaposto('cruscotto') ? 'segnaposto' : 'pronto';
-        const bp = document.getElementById('imp-plancia-personalizza'); if (bp) { bp.hidden = !((s === 'plancia' || s === 'cruscotto') && GRANDE.matches && !segnaposto(s)); bp.dataset.vista = s; }
+        // VISTA PER STANZA: il rimando a Personalizza riguarda il posto in vista (senza scelte per stanza e' la vista delle Impostazioni, com'era)
+        const v = vistaInVista();
+        const bp = document.getElementById('imp-plancia-personalizza'); if (bp) { bp.hidden = !v; bp.dataset.vista = v || s; }
     }
     document.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('.imp-vista-tessera'); if (!b) return;
@@ -16698,11 +17412,85 @@ function hkOsserva(card) {
         attivaVista(b.dataset.vista);
     });
 
+    // ------------------------------------------------------------ VISTA PER STANZA (26/11/2026): il tastino nella testata e il suo menu
+    // .wh-vs-tasto (in ogni testata; si vede da 1024 px dove il posto in vista ha dei dispositivi) apre #wh-vs-menu sotto di se':
+    // "Come nelle Impostazioni" (per una zona: "Come la stanza") toglie la scelta del posto, le altre voci la mettono.
+    const menuVs = document.getElementById('wh-vs-menu');
+    const ETICHETTE_VISTE = { card: 'Card', plancia: 'Plancia', cruscotto: 'Cruscotto' };
+    let menuVsChiave = null, menuVsTasto = null, menuVsTastiera = false;        // posto e tastino del menu aperto (null = chiuso); aperto dalla tastiera
+    function chiudiMenuVista() {
+        if (menuVsChiave === null) return;
+        menuVsChiave = null;
+        if (menuVs) menuVs.classList.remove('on');
+        if (menuVsTasto) {
+            menuVsTasto.setAttribute('aria-expanded', 'false');
+            if (menuVsTastiera && menuVs && menuVs.contains(document.activeElement)) { try { menuVsTasto.focus({ preventScroll: true }); } catch (e) {} }     // da tastiera: il fuoco torna al tastino (senza far scorrere la pagina)
+            menuVsTasto = null;
+        }
+        menuVsTastiera = false;
+    }
+    function apriMenuVista(tasto) {
+        const sez = tasto.closest('.room-section'), el = sez ? sez.querySelector('.sub-room-content.active') : null;
+        if (!menuVs || !el) return;
+        const p = postoDi(el); if (!p.chiave) return;
+        if (typeof hkChiudiMenu === 'function') hkChiudiMenu();
+        const zona = !!p.stanza && p.stanza !== p.chiave, sua = sceltaPosto(p.chiave);
+        const pred = (zona ? sceltaPosto(p.stanza) : '') || scelta();        // cosa vale qui senza una scelta sua
+        menuVs.dataset.posto = zona ? 'zona' : 'stanza';
+        menuVs.querySelectorAll('button[data-vista]').forEach(b => {
+            const si = b.dataset.vista === sua;
+            b.classList.toggle('attivo', si); b.setAttribute('aria-checked', si ? 'true' : 'false');
+        });
+        const et = document.getElementById('wh-vs-menu-pred'); if (et) et.textContent = T(ETICHETTE_VISTE[pred] || pred);
+        menuVsChiave = p.chiave; menuVsTasto = tasto; tasto.setAttribute('aria-expanded', 'true');
+        const r = tasto.getBoundingClientRect();
+        menuVs.style.left = '0px'; menuVs.style.top = '0px';
+        menuVs.classList.add('on');
+        const left = Math.max(8, Math.min(r.right - menuVs.offsetWidth, window.innerWidth - menuVs.offsetWidth - 8));     // allineato a destra col tastino
+        const top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - menuVs.offsetHeight - 8 - (typeof hkSafeBottom === 'function' ? hkSafeBottom() : 0)));
+        menuVs.style.left = left + 'px'; menuVs.style.top = top + 'px';
+    }
+    document.addEventListener('click', ev => {
+        const b = ev.target.closest && ev.target.closest('.wh-vs-tasto'); if (!b) return;
+        ev.preventDefault(); ev.stopPropagation();
+        const aperto = menuVsTasto === b;
+        chiudiMenuVista();
+        if (aperto) return;
+        apriMenuVista(b);
+        // aperto con Invio o Spazio (clic senza mouse): il fuoco va sulla voce scelta, cosi' il menu si usa anche dalla tastiera
+        // (un attimo dopo: nell'istante in cui si apre il menu e' ancora "nascosto" per il browser e non prende il fuoco)
+        if (ev.detail === 0 && menuVsTasto === b) { menuVsTastiera = true; const v = menuVs.querySelector('button.attivo') || menuVs.querySelector('button[data-vista]'); if (v) setTimeout(() => { if (menuVsTasto === b) { try { v.focus(); } catch (e) {} } }, 60); }
+    });
+    if (menuVs) menuVs.addEventListener('keydown', ev => {
+        if (ev.key === 'Tab') { chiudiMenuVista(); return; }       // si esce dal menu: si chiude, il fuoco riparte dal tastino
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        const voci = Array.from(menuVs.querySelectorAll('button[data-vista]')), i = voci.indexOf(document.activeElement);
+        ev.preventDefault();
+        voci[(i + (ev.key === 'ArrowDown' ? 1 : voci.length - 1)) % voci.length].focus();
+    });
+    if (menuVs) menuVs.addEventListener('click', ev => {
+        const b = ev.target.closest('button[data-vista]'); if (!b) return;
+        ev.stopPropagation();
+        const chiave = menuVsChiave; chiudiMenuVista(); if (chiave === null) return;
+        if (navigator.vibrate) navigator.vibrate(10);
+        impostaPosto(chiave, b.dataset.vista);
+    });
+    document.addEventListener('pointerdown', ev => {
+        if (menuVsChiave === null || (ev.target.closest && ev.target.closest('#wh-vs-menu, .wh-vs-tasto'))) return;
+        chiudiMenuVista();
+        if (ev.target.closest && ev.target.closest('.hk-card, .wv, .cr-panel')) window.hkSopprimiClickFino = Date.now() + 400;   // come il menu della card: il tocco che chiude non comanda
+    }, true);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') chiudiMenuVista(); });
+    window.addEventListener('scroll', chiudiMenuVista, true);
+    window.addEventListener('resize', chiudiMenuVista);
+
     window.whViste = {
-        registra, attiva: attivaVista, attuale: () => attiva, scelta, cambiata, annota, dati, comandi, visibili, storico: id => storico.get(id) || [],
+        registra, attiva: attivaVista, attuale: vistaInVista, scelta, cambiata, annota, dati, comandi, visibili, storico: id => storico.get(id) || [],
         plancia, cruscotto, riordina, grigliaDi, ricostruisciGriglia, chiediStorico, serie,
-        personalizza: si => { const d = attiva ? viste[attiva] : null; if (d && typeof d.personalizza === 'function') d.personalizza(si); },
-        ricostruisci: () => { if (attiva) { const n = attiva; distruggi(); costruisci(n); } },
+        personalizza: si => { const v = vistaInVista(), d = v ? viste[v] : null; if (d && typeof d.personalizza === 'function') d.personalizza(si); },
+        ricostruisci: () => { distruggi(); applica(); },
+        // VISTA PER STANZA (26/11/2026): posto() la chiamano switchRoom e switchSubRoom; le altre due leggono e cambiano la scelta di un posto
+        posto, sceltaPosto, impostaPosto,
         aggiornaTutte: () => { contenitori.forEach((c, grid) => Array.from(grid.children).forEach(card => { if (card.dataset && card.dataset.id) aggiornaCard(card, true); })); }
     };
     if (GRANDE.addEventListener) GRANDE.addEventListener('change', applica); else if (GRANDE.addListener) GRANDE.addListener(applica);
@@ -17219,10 +18007,10 @@ function hkOsserva(card) {
             let st;
             if (c.movimento === 'apre') st = spanT('In apertura…');
             else if (c.movimento === 'chiude') st = spanT('In chiusura…');
-            else if (c.pos <= 0) st = spanT('Chiusa');
-            else if (c.pos >= 100) st = spanT('Aperta');
+            else if (c.pos <= 0) st = vmParola(d.id, 'closed', 'Chiusa');
+            else if (c.pos >= 100) st = vmParola(d.id, 'open', 'Aperta');
             else if (w.dataset.stile === 'compatta') st = '<b class="pos" data-no-tr>' + c.pos + '%</b>';     // nel 1x1 non c'e' posto: solo la posizione
-            else st = spanT('Aperta') + ' · <b class="pos" data-no-tr>' + c.pos + '%</b>';
+            else st = vmParola(d.id, 'open', 'Aperta') + ' · <b class="pos" data-no-tr>' + c.pos + '%</b>';
             scriviHtml(w.querySelector('.wv-state'), st);
             const tenda = w.querySelector('.wv-tenda'); if (tenda) tenda.style.setProperty('--pos', c.pos);
             const dim = w.querySelector('.wv-dim');
@@ -17383,10 +18171,55 @@ function hkOsserva(card) {
             const unita = s.unita === '°C' || s.unita === '°F' ? '°' : (s.unita ? ' ' + s.unita : '');
             const quando = minuti >= 90 ? 'in ' + Math.round(minuti / 60) + ' h' : (minuti >= 60 ? 'in 1 h' : 'in ' + minuti + ' min');
             if (Math.abs(delta) < Math.pow(10, -dec) / 2) return { html: spanT('stabile'), cls: '' };
-            return { html: '<span data-no-tr>' + (delta > 0 ? '▲ ' : '▼ ') + virgola(Math.abs(delta).toFixed(dec)) + esc(unita) + ' ' + quando + '</span>', cls: delta > 0 ? 'su' : 'giu' };
+            const vmD = vmNumero(s, Math.abs(delta));      // [VALORE MOSTRATO] la variazione col formato scelto per questo sensore
+            if (vmD !== null && vmD === vmNumero(s, 0)) return { html: spanT('stabile'), cls: '' };      // scritta cosi' sarebbe zero ('0,00 kW', '0 min')
+            return { html: '<span data-no-tr>' + (delta > 0 ? '▲ ' : '▼ ') + (vmD !== null ? esc(vmD) : virgola(Math.abs(delta).toFixed(dec)) + esc(unita)) + ' ' + quando + '</span>', cls: delta > 0 ? 'su' : 'giu' };
         }
         function ultimoCambio(punti) { for (let i = punti.length - 1; i > 0; i--) if (punti[i].v !== punti[i - 1].v) return punti[i].t; return null; }
+        // [VALORE MOSTRATO] la parola scelta dall'installatore per quello stato, altrimenti quella di sempre (che si traduce)
+        const vmParola = (id, stato, solita) => { const t = window.whValori ? whValori.parola(id, stato) : null; return typeof t === 'string' ? N(t) : spanT(solita); };
+        // [VALORE MOSTRATO] un numero (variazione, minimo, massimo) scritto col formato scelto per quel sensore: '22 min', '0,30 kW'; null = come sempre
+        const vmNumero = (s, x) => { const t = (s && s.vmId && s.mostra && (s.mostra.tipo === 'numero' || s.mostra.tipo === 'durata') && window.whValori) ? whValori.storico(s.vmId, x, false, s.unita) : null; return typeof t === 'string' && t ? t : null; };
+        const vmCapo = s => !!(s && s.mostra && s.mostra.tipo !== 'numero' && s.mostra.testo.length >= 11);   // [VALORE MOSTRATO]
+        // [VALORE MOSTRATO] un testo scelto (non un numero) dentro un anello si scrive come le parole che la pagina mette da sola
+        // nei sensori acceso/spento («Aperta», «Nessuno») e deve restare nell'anello. Fino a 8 lettere: stesso carattere di quelle
+        // parole (vm-a1; ai sensori acceso/spento non serve, lo hanno gia'). Da 9 in su: due righe decise qui (vm-a2), spezzando
+        // allo spazio che le rende piu' corte («1 h» / «30 min»); una parola sola resta su una riga piccola fino a 10 lettere
+        // (vm-a3) e oltre si spezza come si va a capo («Discon-» / «nesso»). Una riga oltre 11 lettere finisce con «…»; se c'e'
+        // una riga da 10 lettere in su il carattere scende ancora un po' (vm-s). Mette le classi su 'val' e restituisce l'HTML
+        // delle due righe, o null quando il testo si scrive come sempre.
+        function vmAnello(val, s) {
+            const t = s && s.mostra && s.mostra.tipo !== 'numero' && !s.mostra.unita && typeof s.mostra.testo === 'string' ? s.mostra.testo : '', n = t.length;
+            let tipo = 0, html = null, lunga = n;
+            if (n >= 9) {
+                const VOC = /[aeiouyàáèéìíòóùú]/i, CONS = /[b-df-hj-np-tv-xzçñ]/i;
+                // non si taglia mai a meta' di un'emoji (due unita' UTF-16): se il punto cade sulla seconda meta' si arretra di uno
+                const intero = (x, k) => { const c = x.charCodeAt(k); return k > 0 && c >= 0xDC00 && c <= 0xDFFF ? k - 1 : k; };
+                let taglio = -1, meglio = Infinity, salta = 1, trattino = false;
+                for (let i = t.indexOf(' '); i > 0 && i < n - 1; i = t.indexOf(' ', i + 1)) { const m = Math.max(i, n - 1 - i); if (m < meglio) { meglio = m; taglio = i; } }
+                if (taglio < 0 && n > 10) {
+                    // una parola sola lunga: fra due consonanti uguali («Sovrac-carico») o prima di una consonante fra due vocali
+                    // («Manu-tenzione»), nel punto che lascia le due righe piu' corte; se un punto cosi' non c'e', a meta'
+                    salta = 0;
+                    for (let i = 2; i <= n - 3; i++) {
+                        const a = t[i - 1], b = t[i], c = t[i + 1];
+                        if (CONS.test(b) && (a.toLowerCase() === b.toLowerCase() || VOC.test(a) && VOC.test(c))) { const m = Math.max(i, n - i); if (m < meglio) { meglio = m; taglio = i; trattino = true; } }
+                    }
+                    if (taglio < 0) taglio = intero(t, Math.ceil(n / 2));
+                }
+                if (taglio > 0) {
+                    const corta = x => x.length > 11 ? x.slice(0, intero(x, 10)) + '…' : x;
+                    const t1 = t.slice(0, taglio), r1 = corta(t1), r2 = corta(t.slice(taglio + salta));
+                    tipo = 2; lunga = Math.max(r1.length, r2.length);
+                    html = '<span data-no-tr><span class="vm-r' + (trattino && r1 === t1 ? ' vm-t' : '') + '" data-no-tr>' + esc(r1) + '</span>' + (salta ? ' ' : '') + '<span class="vm-r" data-no-tr>' + esc(r2) + '</span></span>';
+                } else tipo = 3;
+            } else if (n && !s.binario) tipo = 1;
+            val.classList.toggle('vm-a1', tipo === 1); val.classList.toggle('vm-a2', tipo === 2); val.classList.toggle('vm-a3', tipo === 3);
+            val.classList.toggle('vm-s', tipo >= 2 && lunga >= 10);       // una riga da 10 lettere in su: carattere ancora un po' piu' piccolo
+            return html;
+        }
         function valoreHtml(s, coppia) {
+            if (s.mostra) return N(s.mostra.testo) + (s.mostra.unita ? '<small data-no-tr>' + esc(s.mostra.unita) + '</small>' : '');   // [VALORE MOSTRATO]
             if (s.binario) return spanT(s.valore === 'on' || s.valore === 'off' ? coppia[s.valore === 'on' ? 0 : 1] : s.valore);
             if (s.numero === null) return N(s.valore || '--');
             return N(virgola(s.valore)) + (s.unita ? '<small data-no-tr>' + esc(s.unita) + '</small>' : '');
@@ -17407,7 +18240,7 @@ function hkOsserva(card) {
                 return;
             }
             const coppia = BINARI[classe] || ['Attivo', 'Inattivo'];
-            val.classList.toggle('testo', s.binario);
+            val.classList.toggle('testo', s.binario || !!(s.mostra && s.mostra.tipo !== 'numero')); val.classList.toggle('vm-capo', vmCapo(s));
             scriviHtml(val, valoreHtml(s, coppia));
             if (st === 'compatto') return;            // solo il valore
             const punti = serie(d.id);
@@ -17429,6 +18262,7 @@ function hkOsserva(card) {
             const punti = serie(d.id);
             sub.classList.remove('su', 'giu');
             val.classList.remove('lungo', 'lunghissimo');
+            const vmR = vmAnello(val, d.nonDisponibile ? null : s);   // [VALORE MOSTRATO] un testo scelto dentro l'arco: piu' piccolo o su due righe
             if (d.nonDisponibile) {
                 g.classList.remove('on'); arc.setAttribute('stroke-dasharray', '0 169.6');
                 scriviHtml(val, '<b>' + N('--') + '</b>'); scriviHtml(sub, '&nbsp;');
@@ -17436,7 +18270,7 @@ function hkOsserva(card) {
                 const on = s.valore === 'on', coppia = BINARI[classe] || ['Attivo', 'Inattivo'];
                 g.classList.toggle('on', on);
                 arc.setAttribute('stroke-dasharray', '127.2 169.6');
-                scriviHtml(val, '<b>' + valoreHtml(s, coppia) + '</b>');
+                scriviHtml(val, '<b>' + (vmR || valoreHtml(s, coppia)) + '</b>');   // [VALORE MOSTRATO] vmR = le due righe di un testo scelto lungo
                 const tc = ultimoCambio(punti);
                 scriviHtml(sub, tc ? spanT('Cambiato alle') + ' <span data-no-tr>' + ORA(tc) + '</span>' : spanT('Nessun cambio'));
             } else {
@@ -17444,8 +18278,9 @@ function hkOsserva(card) {
                 const fr = frazioneSensore(s, classe, punti), pos = polare(33, 33, 27, 135 + 270 * fr);
                 arc.setAttribute('stroke-dasharray', (127.2 * fr).toFixed(1) + ' 169.6');
                 pal.setAttribute('cx', pos[0]); pal.setAttribute('cy', pos[1]);
-                const testoVal = s.numero === null ? (s.valore || '--') : virgola(s.valore), lung = testoVal.length + (s.numero !== null ? (s.unita || '').length : 0);
-                scriviHtml(val, '<b>' + N(testoVal) + '</b>' + (s.unita && s.numero !== null ? '<small data-no-tr>' + esc(s.unita) + '</small>' : ''));
+                const mo = s.mostra || null;            // [VALORE MOSTRATO] testo e unita' scelti per questo sensore
+                const testoVal = mo ? mo.testo : (s.numero === null ? (s.valore || '--') : virgola(s.valore)), unitaVal = mo ? mo.unita : (s.unita && s.numero !== null ? s.unita : ''), lung = testoVal.length + unitaVal.length;
+                scriviHtml(val, '<b>' + (vmR || N(testoVal)) + '</b>' + (unitaVal ? '<small data-no-tr>' + esc(unitaVal) + '</small>' : ''));
                 val.classList.toggle('lungo', lung >= 7 && lung < 9); val.classList.toggle('lunghissimo', lung >= 9);
                 const t = tendenza(punti, s);
                 if (t) { scriviHtml(sub, t.html); if (t.cls) sub.classList.add(t.cls); } else scriviHtml(sub, '&nbsp;');
@@ -17468,7 +18303,7 @@ function hkOsserva(card) {
                 return;
             }
             const coppia = BINARI[classe] || ['Attivo', 'Inattivo'];
-            val.classList.toggle('testo', s.binario);
+            val.classList.toggle('testo', s.binario || !!(s.mostra && s.mostra.tipo !== 'numero')); val.classList.toggle('vm-capo', vmCapo(s));
             scriviHtml(val, valoreHtml(s, coppia));
             if (s.binario) { const tc = ultimoCambio(punti); scriviHtml(sub, tc ? spanT('Cambiato alle') + ' <span data-no-tr>' + ORA(tc) + '</span>' : '&nbsp;'); }
             else { const t = tendenza(punti, s); if (t) { scriviHtml(sub, t.html); if (t.cls) sub.classList.add(t.cls); } else scriviHtml(sub, '&nbsp;'); }
@@ -17501,7 +18336,8 @@ function hkOsserva(card) {
                     const u = punti[punti.length - 1];
                     punto.style.left = X(u.t) + '%'; punto.style.top = Y(u.v) + '%'; punto.hidden = false;
                     const dec = Math.max(decimali(s.valore), (Math.abs(mx.v - mn.v) < 1 ? 1 : 0));
-                    scriviHtml(mm, spanT('min') + ' <b data-no-tr>' + esc(virgola(mn.v.toFixed(dec))) + '</b> · ' + spanT('max') + ' <b data-no-tr>' + esc(virgola(mx.v.toFixed(dec))) + '</b>');
+                    // [VALORE MOSTRATO] minimo e massimo col formato scelto per questo sensore, altrimenti come sempre
+                    scriviHtml(mm, spanT('min') + ' <b data-no-tr>' + esc(vmNumero(s, mn.v) || virgola(mn.v.toFixed(dec))) + '</b> · ' + spanT('max') + ' <b data-no-tr>' + esc(vmNumero(s, mx.v) || virgola(mx.v.toFixed(dec))) + '</b>');
                 }
                 vuoto.hidden = true;
             } else {
@@ -17515,7 +18351,8 @@ function hkOsserva(card) {
             const on = d.stato === 'on';
             w.classList.toggle('on', on);
             scriviTesto(w.querySelector('.wv-name'), d.nome);
-            scriviHtml(w.querySelector('.wv-state'), spanT(on ? 'Accesa' : 'Spenta'));
+            const vmP = window.whValori ? whValori.parola(d.id, on ? 'on' : 'off') : null;      // [VALORE MOSTRATO] la parola scelta per questo stato
+            scriviHtml(w.querySelector('.wv-state'), typeof vmP === 'string' ? N(vmP) : spanT(on ? 'Accesa' : 'Spenta'));
             const tog = w.querySelector('.wv-tog'); tog.classList.toggle('on', on); tog.setAttribute('aria-checked', on ? 'true' : 'false');
             const watt = w.querySelector('.wv-watt'), st = w.dataset.stile, noto = d.presa.potenza !== null;
             if (noto) scriviHtml(watt, esc(virgola(Math.round(d.presa.potenza * 10) / 10)) + '<small>W</small>');
@@ -17535,6 +18372,7 @@ function hkOsserva(card) {
             w.classList.toggle('on', on);
             scriviTesto(w.querySelector('.wv-name'), d.nome);
             scriviTesto(w.querySelector('.wv-state'), d.testoStato);
+            w.classList.toggle('vm', d.card.hasAttribute('data-vm-s'));      // [VALORE MOSTRATO] la parola scelta si scrive com'e' (senza iniziali maiuscole automatiche)
             const tog = w.querySelector('.wv-tog');
             if (tog) { tog.classList.toggle('on', on); tog.setAttribute('aria-checked', on ? 'true' : 'false'); }
         }
@@ -17582,7 +18420,7 @@ function hkOsserva(card) {
         }
 
         // helper a disposizione delle altre viste (Cruscotto)
-        Object.assign(condivisi, { el, icona, cursore, nomeColore, eBianco, conInterruttore, fmtTempo, sparkline, frazioneSensore, aggiornaStat, tendenza, valoreHtml, ultimoCambio, COLORI, BIANCO, MODI, MODI_CLASSICI, BINARI, COLORE_SENSORE });
+        Object.assign(condivisi, { el, icona, cursore, nomeColore, eBianco, conInterruttore, fmtTempo, sparkline, frazioneSensore, aggiornaStat, tendenza, valoreHtml, vmCapo, vmAnello, vmNumero, ultimoCambio, COLORI, BIANCO, MODI, MODI_CLASSICI, BINARI, COLORE_SENSORE });
 
         window.whViste.registra('plancia', {
             etichetta: 'Plancia',
@@ -17916,7 +18754,8 @@ function hkOsserva(card) {
                 w.querySelectorAll('.wv-dot[data-c]').forEach(dot => dot.classList.toggle('sel', on && dot.dataset.c === l.rgb.join(',')));
             } else if (f === 'presa') {
                 w.classList.toggle('on-blu', on);
-                sub = S(on ? 'Accesa' : 'Spenta');
+                const vmP = window.whValori ? whValori.parola(d.id, on ? 'on' : 'off') : null;      // [VALORE MOSTRATO] la parola scelta per questo stato
+                sub = typeof vmP === 'string' ? N(vmP) : S(on ? 'Accesa' : 'Spenta');
                 if (on && d.presa.potenza !== null) sub += ' · ' + N(virgola(Math.round(d.presa.potenza * 10) / 10) + ' W');
             } else if (f === 'scena') {
                 sub = S(d.tipo === 'script' ? 'Script' : 'Scena');
@@ -17939,7 +18778,7 @@ function hkOsserva(card) {
             if (d.nonDisponibile) { val.classList.remove('testo'); scriviH(val, N('--')); scriviH(sub, '&nbsp;'); }
             else {
                 const coppia = K.BINARI[classe] || ['Attivo', 'Inattivo'], punti = serie(d.id);
-                val.classList.toggle('testo', s.binario);
+                val.classList.toggle('testo', s.binario || !!(s.mostra && s.mostra.tipo !== 'numero')); val.classList.toggle('vm-capo', K.vmCapo(s));
                 scriviH(val, K.valoreHtml(s, coppia));
                 if (s.binario) { const tc = K.ultimoCambio(punti); scriviH(sub, tc ? S('Cambiato alle') + ' ' + N(ORA(tc)) : S('Nessun cambio')); }
                 else { const t = K.tendenza(punti, s); if (t) { scriviH(sub, t.html); if (t.cls) sub.classList.add(t.cls); } else scriviH(sub, '&nbsp;'); }
@@ -18158,7 +18997,8 @@ function hkOsserva(card) {
             else if (cancello) st = c.aperta ? 'Aperto' : 'Chiuso';
             else st = c.pos <= 0 ? 'Chiusa' : 'Aperta';
             // nella compatta la posizione (quando e' a meta') sta accanto allo stato: non c'e' la cifra grande
-            scriviH(w.querySelector('.cr-tapp-stato'), S(st) + (compatta && !cancello && c.pos > 0 && c.pos < 100 ? ' · ' + N(c.pos + '%') : ''));
+            const vmSt = (window.whValori && !c.movimento) ? whValori.parola(d.id, c.aperta ? 'open' : 'closed') : null;      // [VALORE MOSTRATO] la parola scelta, non mentre si muove
+            scriviH(w.querySelector('.cr-tapp-stato'), (typeof vmSt === 'string' ? N(vmSt) : S(st)) + (compatta && !cancello && c.pos > 0 && c.pos < 100 ? ' · ' + N(c.pos + '%') : ''));
             const cur = w.querySelector('.cr-slider'), pos = w.querySelector('.cr-tapp-pos');
             if (!w._trascina) { if (cur) cur.style.setProperty('--v', c.pos + '%'); w.querySelector('.cr-fin').style.setProperty('--chiuso', (100 - c.pos) + '%'); if (pos) scriviT(pos.querySelector('b'), String(c.pos)); }
             if (cur) cur.setAttribute('aria-valuenow', c.pos);
@@ -18247,6 +19087,7 @@ function hkOsserva(card) {
             const g = w.querySelector('.cr-gauge'), arc = g.querySelector('.arc'), pallino = g.querySelector('.pallino');
             const val = w.querySelector('.cr-gval'), delta = w.querySelector('.cr-tile-delta'), spark = w.querySelector('.cr-tile-trend svg');
             delta.classList.remove('su', 'giu', 'ok');
+            const vmR = K.vmAnello(val, d.nonDisponibile ? null : s);   // [VALORE MOSTRATO] un testo scelto dentro l'anello: piu' piccolo o su due righe
             if (d.nonDisponibile) {                   // sensore fermo: '--' nell'anello, niente andamento (l'etichetta la mette etichetta())
                 g.classList.remove('on');
                 arc.setAttribute('stroke-dasharray', '0 201.1');
@@ -18262,7 +19103,7 @@ function hkOsserva(card) {
                 const on = s.valore === 'on', coppia = K.BINARI[classe] || ['Attivo', 'Inattivo'];
                 g.classList.toggle('on', on);
                 arc.setAttribute('stroke-dasharray', '150.8 201.1');
-                scriviH(val, '<b>' + (s.valore === 'on' || s.valore === 'off' ? S(coppia[on ? 0 : 1]) : N(s.valore)) + '</b>');
+                scriviH(val, '<b>' + (vmR || (s.mostra ? N(s.mostra.testo) : (s.valore === 'on' || s.valore === 'off' ? S(coppia[on ? 0 : 1]) : N(s.valore)))) + '</b>');   // [VALORE MOSTRATO] se c'e', vale il testo scelto
                 let tc = null; for (let i = punti.length - 1; i > 0; i--) if (punti[i].v !== punti[i - 1].v) { tc = punti[i].t; break; }
                 scriviH(delta, tc ? S('Cambiato alle') + ' ' + N(ORA(tc)) : S('Nessun cambio'));
                 if (!tc) delta.classList.add('ok');
@@ -18272,8 +19113,9 @@ function hkOsserva(card) {
                 const fr = frazione(s, classe, punti), pos = polare(39, 39, 32, 135 + 270 * fr);
                 arc.setAttribute('stroke-dasharray', (150.8 * fr).toFixed(1) + ' 201.1');
                 pallino.setAttribute('cx', pos[0]); pallino.setAttribute('cy', pos[1]);
-                const testoVal = s.numero === null ? (s.valore || '--') : virgola(s.valore), lung = testoVal.length + (s.numero !== null ? (s.unita || '').length : 0);
-                scriviH(val, '<b>' + N(testoVal) + '</b>' + (s.unita && s.numero !== null ? '<small data-no-tr>' + esc(s.unita) + '</small>' : ''));
+                const mo = s.mostra || null;            // [VALORE MOSTRATO] testo e unita' scelti per questo sensore
+                const testoVal = mo ? mo.testo : (s.numero === null ? (s.valore || '--') : virgola(s.valore)), unitaVal = mo ? mo.unita : (s.unita && s.numero !== null ? s.unita : ''), lung = testoVal.length + unitaVal.length;
+                scriviH(val, '<b>' + (vmR || N(testoVal)) + '</b>' + (unitaVal ? '<small data-no-tr>' + esc(unitaVal) + '</small>' : ''));
                 val.classList.toggle('lungo', lung >= 7 && lung < 9); val.classList.toggle('lunghissimo', lung >= 9);
                 if (punti.length >= 2 && s.numero !== null) {
                     // variazione rispetto a un'ora fa (o al primo valore che si ha, con i minuti trascorsi)
@@ -18283,7 +19125,11 @@ function hkOsserva(card) {
                     const dec = Math.abs(dv) < 10 ? 1 : 0;
                     const unita = s.unita === '°C' || s.unita === '°F' ? '°' : (s.unita === '%' ? '%' : (s.unita ? ' ' + s.unita : ''));
                     if (Math.abs(dv) < 0.05) { scriviH(delta, S('stabile')); delta.classList.add('ok'); }
-                    else { scriviH(delta, N((dv > 0 ? '+' : '−') + virgola(Math.abs(dv).toFixed(dec)) + unita + (minuti >= 60 ? '/1h' : '/' + minuti + ' min'))); delta.classList.add(dv > 0 ? 'su' : 'giu'); }
+                    else {
+                        const vmD = K.vmNumero(s, Math.abs(dv));      // [VALORE MOSTRATO] la variazione col formato scelto per questo sensore
+                        if (vmD !== null && vmD === K.vmNumero(s, 0)) { scriviH(delta, S('stabile')); delta.classList.add('ok'); }      // scritta cosi' sarebbe zero
+                        else { scriviH(delta, N((dv > 0 ? '+' : '−') + (vmD !== null ? vmD : virgola(Math.abs(dv).toFixed(dec)) + unita) + (minuti >= 60 ? '/1h' : '/' + minuti + ' min'))); delta.classList.add(dv > 0 ? 'su' : 'giu'); }
+                    }
                 } else scriviH(delta, '&nbsp;');
                 sparkline(spark, punti.slice(-12).map(p => p.v), false);
             }
@@ -18451,9 +19297,9 @@ function hkOsserva(card) {
         }
         // sotto i 1140 px le larghezze cambiano (Ambiente su una riga sua): si rifanno i contenitori quando si passa la soglia
         const ascolta = (mq, f) => { if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); };
-        ascolta(STRETTO, () => { if (attiva === 'cruscotto') document.querySelectorAll('.wh-vista[data-vista="cruscotto"]').forEach(rifaiGriglia); });
-        ascolta(IPAD, () => { if (attiva === 'cruscotto') rimisura(); });                       // a 1359 cambiano misura e spazio delle tapparelle
-        if (!RO) window.addEventListener('resize', () => { if (attiva === 'cruscotto') rimisura(); });
+        ascolta(STRETTO, () => { if (inUso('cruscotto')) document.querySelectorAll('.wh-vista[data-vista="cruscotto"]').forEach(rifaiGriglia); });
+        ascolta(IPAD, () => { if (inUso('cruscotto')) rimisura(); });                       // a 1359 cambiano misura e spazio delle tapparelle
+        if (!RO) window.addEventListener('resize', () => { if (inUso('cruscotto')) rimisura(); });
 
         window.whViste.registra('cruscotto', {
             etichetta: 'Cruscotto',
@@ -19787,6 +20633,9 @@ function hkOsserva(card) {
             else if (s === 'unlocked' || s === 'open') base = T('Aperta');
             return (base ? base + ' · ' : '') + T('Non si comanda dal gruppo');
         }
+        // [VALORE MOSTRATO] il testo scelto dall'installatore per questa entita' vale anche in questa riga
+        const vmTesto = window.whValori ? whValori.membro(m, st) : null;
+        if (typeof vmTesto === 'string' && vmTesto) return vmTesto;
         if (m.domain === 'cover') {
             const pos = st.a.current_position;
             if (s === 'closed') return T('Chiusa');
@@ -19977,7 +20826,8 @@ function hkOsserva(card) {
         int.classList.toggle('on', nuovo === 'on'); int.setAttribute('aria-checked', nuovo === 'on' ? 'true' : 'false');
         riga.classList.toggle('acceso', nuovo === 'on');
         const s = window.whStatiUltimi && window.whStatiUltimi[id]; if (s) s.state = nuovo;
-        const st = riga.querySelector('.gm-stato'); if (st) st.textContent = nuovo === 'on' ? T('Acceso') : T('Spento');
+        const vmG = window.whValori ? whValori.parola(id, nuovo) : null;      // [VALORE MOSTRATO] la parola scelta, se c'e'
+        const st = riga.querySelector('.gm-stato'); if (st) st.textContent = typeof vmG === 'string' ? vmG : (nuovo === 'on' ? T('Acceso') : T('Spento'));
         if (window.pendingEntities) window.pendingEntities.set(id, Date.now());
         if (window.comandoToccoParte) window.comandoToccoParte(id);
         let ok = false;
@@ -20000,7 +20850,8 @@ function hkOsserva(card) {
         const riga = b.closest('.gm-riga'); const id = riga.dataset.id;
         riga._tocco = Date.now();
         const v = parseInt(b.value, 10) || 1;
-        const st = riga.querySelector('.gm-stato'); if (st) st.textContent = T('Acceso') + ' ' + v + '%';
+        const vmG = window.whValori ? whValori.parola(id, 'on') : null;      // [VALORE MOSTRATO] la parola scelta, se c'e'
+        const st = riga.querySelector('.gm-stato'); if (st) st.textContent = (typeof vmG === 'string' ? vmG : T('Acceso')) + ' ' + v + '%';
         clearTimeout(barraT[id]);
         if (window.pendingEntities) window.pendingEntities.set(id, Date.now());
         barraT[id] = setTimeout(async () => {

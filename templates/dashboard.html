@@ -425,6 +425,44 @@
         .setup-section input:focus, .setup-section textarea:focus, .setup-section select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
         .flex-row { display: flex; gap: 12px; } .flex-row > div { flex: 1; }
 
+        /* --- VALORE MOSTRATO (27/11/2026): il tasto "Come si legge nell'app" nella finestra del dispositivo (accanto
+           alla X, non sposta niente) e la finestrella #vm-modal che apre. --- */
+        .vm-apri { position: absolute; top: 16px; right: 56px; z-index: 10; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+                   background: #F2F2F7; border: none; border-radius: var(--radius-sm); color: var(--text-main); font-family: inherit; font-size: 0.8rem; font-weight: 600;
+                   cursor: pointer; transition: 0.2s; white-space: nowrap; }
+        .vm-apri[hidden] { display: none; }
+        .vm-apri:hover { background: #E5E5EA; }
+        .vm-apri svg { width: 15px; height: 15px; flex-shrink: 0; }
+        .vm-apri .vm-punto { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+        .vm-apri.vm-con-scelta .vm-punto { display: block; }
+        #vm-modal .icon-modal-content { max-width: 520px; outline: none; }
+        .vm-nome { font-size: 0.9rem; font-weight: 600; color: var(--text-main); margin-bottom: 2px; padding-right: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vm-adesso { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
+        .vm-adesso b, .vm-anteprima b { color: var(--text-main); font-weight: 700; overflow-wrap: anywhere; }
+        .vm-avviso { background: #FFF4E5; border: 1px solid #FFD8A8; color: #8A5300; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 0.8rem; font-weight: 600; margin-bottom: 12px; line-height: 1.35; }
+        .vm-avviso[hidden], .vm-sezione[hidden], .vm-campi[hidden], .vm-nota[hidden], #vm-coppie[hidden], #vm-inverti[hidden], #vm-u[hidden], #vm-adesso-nota[hidden] { display: none; }
+        .vm-sezione { padding: 12px; margin-bottom: 10px; }
+        .vm-sezione h3 { font-size: 0.8rem; margin-bottom: 6px; }
+        .vm-nota { margin: 0 0 8px 0; font-size: 0.75rem; color: var(--text-muted); line-height: 1.35; }
+        .vm-riga { display: flex; gap: 8px; align-items: flex-end; }
+        .vm-riga > div { flex: 1; min-width: 0; }
+        .vm-caso { font-size: 0.8rem; font-weight: 600; color: var(--text-main); min-height: 35px; display: flex; align-items: center; margin-bottom: 12px; line-height: 1.25; }
+        .vm-via { flex: 0 0 35px; height: 35px; margin-bottom: 12px; border: 1px solid #D1D1D6; background: #FFFFFF; color: var(--text-muted); border-radius: var(--radius-sm); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+        .vm-via:hover { background: #F2F2F7; color: var(--danger); }
+        .vm-azioni-righe { display: flex; gap: 8px; flex-wrap: wrap; }
+        .vm-azioni-righe .btn-launch { font-size: 0.78rem; padding: 6px 10px; }
+        .vm-anteprima { font-size: 0.85rem; color: var(--text-muted); }
+        .vm-anteprima b { font-size: 1rem; }
+        .vm-anteprima-nota { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; min-height: 1em; }
+        .vm-prova input { margin-bottom: 8px; }
+        .vm-tasti { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 12px; }
+        .vm-tasti .btn-launch { padding: 10px 14px; }
+        .vm-tasti .btn-launch:disabled { opacity: 0.45; cursor: default; transform: none; box-shadow: none; }
+        .vm-tasti #vm-ripristina { margin-right: auto; color: var(--danger); }
+        #vm-corpo[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
+        @media (pointer: coarse) { #vm-modal .setup-section input, #vm-modal .setup-section select { font-size: 16px; } }   /* sotto i 16px Safari ingrandisce la pagina */
+        body.vm-aperta #update-banner { visibility: hidden; }      /* il riquadro "Aggiornamento disponibile" coprirebbe i tasti della finestrella */
+
         /* --- TOAST --- */
         #toast-container { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 100000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
         .toast { background: #1C1C1E; color: #fff; padding: 10px 16px; border-radius: var(--radius-md); box-shadow: 0 10px 24px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 500; transform: translateY(20px); opacity: 0; transition: 0.3s; }
@@ -2021,7 +2059,7 @@
                     {% set state = device.state %}
                     {% set display_state = 'Acceso' if state == 'on' else 'Spento' if state == 'off' else 'In riproduzione' if state == 'playing' else 'In pausa' if state == 'paused' else 'Aperta' if state == 'open' else 'Chiusa' if state == 'closed' else 'In apertura' if state == 'opening' else 'In chiusura' if state == 'closing' else 'Pulsante' if domain in ('button', 'input_button') else 'Offline' if device.attributes.offline else 'Immagine' if domain == 'image' else 'Pulisce' if state == 'cleaning' else 'Alla base' if state == 'docked' else 'Rientra' if state == 'returning' else 'Fermo' if state == 'idle' else state %}
                     
-                    <div class="hk-card-source" data-id="{{ device.entity_id }}" data-domain="{{ domain }}" data-state="{{ state }}" data-original-name="{{ device.attributes.friendly_name | default(device.entity_id) }}" data-sicurezza="{{ wh_sicurezza(device.entity_id, device.attributes) }}">
+                    <div class="hk-card-source" data-id="{{ device.entity_id }}" data-domain="{{ domain }}" data-state="{{ state }}" data-original-name="{{ device.attributes.friendly_name | default(device.entity_id) }}" data-sicurezza="{{ wh_sicurezza(device.entity_id, device.attributes) }}" data-unita="{{ (device.attributes.unit_of_measurement if device.attributes else '') | default('', true) }}" data-classe="{{ (device.attributes.device_class if device.attributes else '') | default('', true) }}">
 <div class="hk-icon">
     {% if domain == 'light' %} <i data-lucide="lightbulb"></i>
     {% elif domain == 'switch' %} <i data-lucide="power"></i>
@@ -2199,6 +2237,8 @@
         <div class="icon-modal-content" onclick="event.stopPropagation()">
             <button class="modal-close" onclick="closeEditModal(event)"><i data-lucide="x"></i></button>
             <h3 style="margin: 0 0 16px 0; font-size: 1.2rem;" id="edit-modal-title">Impostazioni</h3>
+            <!-- VALORE MOSTRATO (27/11/2026): solo per i dispositivi (lo mostra vmPrepara) -->
+            <button type="button" class="vm-apri" id="vm-apri" onclick="vmApri()" hidden><i data-lucide="type"></i><span>Come si legge nell'app</span><i class="vm-punto"></i></button>
             
             <div id="edit-name-section" class="setup-section" style="padding:0; background:transparent; border:none; margin-bottom:16px;">
                 <label id="edit-name-label">Nome</label>
@@ -2237,6 +2277,83 @@
                     <i data-lucide="trash-2" style="width: 16px; height: 16px; margin-right: 6px;"></i> Elimina
                 </button>
                 <button class="btn-launch btn-primary" style="flex: 2; padding: 12px;" onclick="saveEdits()">Salva Modifiche</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== VALORE MOSTRATO (27/11/2026): come si legge nell'app lo stato di un dispositivo. Si apre dal tasto
+         "Come si legge nell'app" della finestra qui sopra e le sta davanti; si riempie da capo a ogni apertura. ===== -->
+    <div class="modal-overlay" id="vm-modal" onclick="vmVelo(event)">
+        <div class="icon-modal-content" id="vm-finestra" role="dialog" aria-modal="true" aria-labelledby="vm-titolo" tabindex="-1">
+            <button class="modal-close" type="button" id="vm-chiudi" title="Chiudi" aria-label="Chiudi"><i data-lucide="x"></i></button>
+            <h3 style="margin: 0 0 6px 0; font-size: 1.1rem;" id="vm-titolo">Come si legge nell'app</h3>
+            <div class="vm-nome" id="vm-nome" data-no-tr></div>
+            <div class="vm-adesso"><span>Ultimo valore letto dal dispositivo:</span> <b id="vm-adesso" data-no-tr></b><span id="vm-adesso-nota" hidden> (non risponde: per provare scrivi un valore più sotto)</span></div>
+            <div class="vm-avviso" id="vm-avviso" role="alert" hidden></div>
+            <div id="vm-corpo">
+                <div class="setup-section vm-sezione" id="vm-sez-testi">
+                    <h3>Parole al posto dello stato</h3>
+                    <p class="vm-nota">Esempio: al posto di «on» e «off» l'app scrive «Aperto» e «Chiuso».</p>
+                    <p class="vm-nota" id="vm-nota-cover" hidden>Quando è a metà corsa l'app continua a scrivere la percentuale.</p>
+                    <div id="vm-coppie">
+                        <label for="vm-pronte">Coppie pronte</label>
+                        <select id="vm-pronte" data-no-tr></select>
+                    </div>
+                    <div id="vm-righe"></div>
+                    <div class="vm-azioni-righe">
+                        <button type="button" class="btn-launch btn-outline" id="vm-aggiungi">Aggiungi un altro caso</button>
+                        <button type="button" class="btn-launch btn-outline" id="vm-inverti">Inverti i due testi</button>
+                    </div>
+                </div>
+                <div class="setup-section vm-sezione" id="vm-sez-numeri">
+                    <h3>Come si scrive il numero</h3>
+                    <label for="vm-tipo">Come si scrive</label>
+                    <select id="vm-tipo">
+                        <option value="">Lascia com'è</option>
+                        <option value="numero">Numero: cifre dopo la virgola e unità</option>
+                        <option value="durata">Tempo in ore e minuti</option>
+                        <option value="data">Data e ora</option>
+                    </select>
+                    <div class="vm-campi" id="vm-campi-numero" hidden>
+                        <div class="flex-row">
+                            <div><label for="vm-dec">Cifre dopo la virgola</label>
+                                <select id="vm-dec"><option value="">Come arriva</option><option value="0" data-no-tr>0</option><option value="1" data-no-tr>1</option><option value="2" data-no-tr>2</option><option value="3" data-no-tr>3</option></select></div>
+                            <div><label for="vm-per">Moltiplica il valore per</label>
+                                <input type="text" id="vm-per" inputmode="decimal" autocomplete="off" value="1"></div>
+                        </div>
+                        <p class="vm-nota">Esempio: per passare da W a kW moltiplica per 0,001 e scrivi l'unità kW.</p>
+                        <div class="flex-row">
+                            <div><label for="vm-u-modo">Unità</label>
+                                <select id="vm-u-modo"><option value="arriva">Come arriva</option><option value="nessuna">Nessuna</option><option value="scrivo">La scrivo io</option></select></div>
+                            <div><label for="vm-u">&nbsp;</label>
+                                <input type="text" id="vm-u" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="es. kW" aria-label="Unità scritta da te" hidden></div>
+                        </div>
+                    </div>
+                    <div class="vm-campi" id="vm-campi-durata" hidden>
+                        <div class="flex-row">
+                            <div><label for="vm-da">Il numero arriva in</label>
+                                <select id="vm-da"><option value="s">secondi</option><option value="min">minuti</option><option value="h">ore</option><option value="g">giorni</option></select></div>
+                            <div><label for="vm-come-durata">Scrivilo così</label>
+                                <select id="vm-come-durata"><option value="hm">1 h 30 min</option><option value="orologio">1:30</option><option value="hms">1 h 30 min 15 s</option><option value="min">90 min</option><option value="gh">2 g 4 h</option></select></div>
+                        </div>
+                    </div>
+                    <div class="vm-campi" id="vm-campi-data" hidden>
+                        <label for="vm-come-data">Mostra</label>
+                        <select id="vm-come-data"><option value="ora">Solo l'ora (21:00)</option><option value="dataora">Giorno e ora (26/11 21:00)</option><option value="data">Solo la data (26/11/2026)</option></select>
+                    </div>
+                </div>
+                <div class="setup-section vm-sezione vm-prova">
+                    <label for="vm-prova">Prova con un valore</label>
+                    <input type="text" id="vm-prova" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <div class="vm-anteprima"><span>Nell'app si leggerà:</span> <b id="vm-anteprima" data-no-tr></b></div>
+                    <div class="vm-anteprima-nota" id="vm-anteprima-nota" data-no-tr></div>
+                </div>
+            </div>
+            <p class="vm-nota">Si salva subito: non serve «Salva Modifiche». La scelta vale per l'app, dalla prossima volta che la si apre; questa pagina continua a mostrare Acceso e Spento.</p>
+            <div class="vm-tasti">
+                <button type="button" class="btn-launch btn-outline" id="vm-ripristina">Togli la scelta</button>
+                <button type="button" class="btn-launch btn-outline" id="vm-annulla">Annulla</button>
+                <button type="button" class="btn-launch btn-primary" id="vm-salva">Salva questa scelta</button>
             </div>
         </div>
     </div>
@@ -6345,6 +6462,574 @@ async function myhCopiaRegistro(btn) {
     </div>
 
     <script>
+        // =====================================================================
+        // VALORE MOSTRATO (27/11/2026): come si legge nell'app lo stato di un dispositivo
+        // =====================================================================
+        // Dalla finestra "Proprieta' Dispositivo" il tasto "Come si legge nell'app" apre la finestrella #vm-modal:
+        // parole al posto dello stato (on/off -> Aperto/Chiuso) e, per i sensori, come si scrive il numero
+        // (cifre dopo la virgola, unita', tempo in ore e minuti, data e ora). Vale per l'app, non per questa pagina.
+        // - Dove si salva: nella tabella delle icone, con la chiave 'valore::<entita>' e un testo JSON (come
+        //   'room_<stanza>' per le icone delle stanze): il server non cambia. In init() quelle chiavi si tolgono da
+        //   customIcons (vmDividi), cosi' i salvataggi di icone e stanze, che mandano tutta la mappa, non le toccano.
+        // - Si salva UNA scelta alla volta e si controlla che il server abbia risposto davvero.
+        // - Il "nucleo" qui sotto e' la stessa copia che usa l'app (templates/mobile.html): l'anteprima e' il vero.
+        // - Script a parte e chiuso in una funzione: se qui qualcosa va storto, il resto della pagina parte lo stesso
+        //   (openEditModal e init controllano che vmPrepara e vmDividi esistano prima di chiamarle).
+        (function () {
+        'use strict';
+
+        // ===== VALORE MOSTRATO: il nucleo (27/11/2026). La STESSA copia sta in mobile.html e in dashboard.html. =====
+        // Dato il formato scelto dall'installatore per un'entita' e lo stato grezzo, dice che cosa mostrare.
+        // Non tocca la pagina e non conosce le card: solo conti e testi. Senza formato (o senza una regola per quello
+        // stato) risponde null, e chi chiama fa esattamente quello che faceva prima.
+        //   formato = { s: { '<stato grezzo minuscolo>': '<testo>' , ... },                    testi al posto degli stati
+        //               n: { t: 'durata', da: 's'|'min'|'h'|'g', come: 'hm'|'orologio'|'hms'|'min'|'gh' }
+        //                | { t: 'numero', dec: 0..3, per: <moltiplicatore>, u: '<unita>' ('' = nessuna) }
+        //                | { t: 'data', come: 'ora'|'dataora'|'data' } }
+        //   amb = { inglese: true|false, fuso: 'Europe/Rome' | '', tr: testo -> testo nella lingua di chi guarda }
+        function whValoriNucleo(amb) {
+            amb = amb || {};
+            const MAX_TESTO = 40, MAX_STATI = 12, MAX_UNITA = 12;
+            const ha = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+            const tr = t => { try { return typeof amb.tr === 'function' ? String(amb.tr(t)) : t; } catch (e) { return t; } };
+
+            // coppie pronte: [testo per acceso/aperto/presente, testo per spento/chiuso/assente]
+            const PRONTE = [['Aperto', 'Chiuso'], ['Aperta', 'Chiusa'], ['Acceso', 'Spento'], ['Accesa', 'Spenta'],
+                ['Movimento', 'Nessun movimento'], ['Rilevato', 'Libero'], ['Presente', 'Assente'], ['In casa', 'Fuori casa'],
+                ['Occupato', 'Libero'], ['Bagnato', 'Asciutto'], ['Fumo', 'Nessun fumo'], ['Gas', 'Nessun gas'],
+                ['Allarme', 'Normale'], ['Problema', 'Tutto bene'], ['Attivo', 'Inattivo'], ['In funzione', 'Fermo'],
+                ['Collegato', 'Scollegato'], ['In carica', 'Non in carica'], ['Batteria scarica', 'Batteria carica'],
+                ['Sbloccato', 'Bloccato'], ['Sì', 'No']];
+            const NOTE = Object.create(null);                   // i testi pronti: solo questi si traducono
+            PRONTE.forEach(c => { NOTE[c[0]] = 1; NOTE[c[1]] = 1; });
+            // gli stati "acceso" e "spento" di ogni famiglia di entita': [chiave del primo testo, chiave del secondo]
+            function chiaviCoppia(dominio) {
+                if (dominio === 'cover') return ['open', 'closed'];
+                if (dominio === 'lock') return ['unlocked', 'locked'];
+                if (dominio === 'person' || dominio === 'device_tracker') return ['home', 'not_home'];
+                return ['on', 'off'];
+            }
+            const DA = { s: 1, min: 60, h: 3600, g: 86400 };    // secondi per ogni unita' di partenza di una durata
+            const COME_DURATA = ['hm', 'orologio', 'hms', 'min', 'gh'], COME_DATA = ['ora', 'dataora', 'data'];
+            const PER_MIN = 1e-9, PER_MAX = 1e9;                // limiti del moltiplicatore di un numero
+
+            // ---------- pulizia: i testi li scrive una persona, e finiscono nelle pagine di tutti
+            function pulisciTesto(t, max) {
+                return String(t === undefined || t === null ? '' : t).replace(/[<>\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+            }
+            function chiaveStato(t) { return pulisciTesto(t, MAX_TESTO).toLowerCase(); }
+            // formato controllato e rimesso in ordine, oppure null se dentro non c'e' niente di valido
+            function norma(o) {
+                if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+                const f = {};
+                if (o.s && typeof o.s === 'object' && !Array.isArray(o.s)) {
+                    const m = Object.create(null);
+                    let quanti = 0;
+                    Object.keys(o.s).forEach(k => {
+                        if (quanti >= MAX_STATI || typeof o.s[k] !== 'string') return;
+                        const kk = chiaveStato(k), v = pulisciTesto(o.s[k], MAX_TESTO);
+                        if (!kk || !v || kk in m) return;
+                        m[kk] = v; quanti++;
+                    });
+                    if (quanti) f.s = m;
+                }
+                const n = o.n;
+                if (n && typeof n === 'object' && !Array.isArray(n)) {
+                    if (n.t === 'durata' && typeof n.da === 'string' && ha(DA, n.da) && COME_DURATA.indexOf(n.come) >= 0) f.n = { t: 'durata', da: n.da, come: n.come };
+                    else if (n.t === 'data' && COME_DATA.indexOf(n.come) >= 0) f.n = { t: 'data', come: n.come };
+                    else if (n.t === 'numero') {
+                        const q = { t: 'numero' };
+                        let qualcosa = false;
+                        if (n.dec === 0 || n.dec === 1 || n.dec === 2 || n.dec === 3) { q.dec = n.dec; qualcosa = true; }
+                        // moltiplicatore: maggiore di zero e ragionevole (fra un miliardesimo e un miliardo)
+                        if (typeof n.per === 'number' && isFinite(n.per) && n.per !== 1 && n.per >= PER_MIN && n.per <= PER_MAX) { q.per = n.per; qualcosa = true; }
+                        if (typeof n.u === 'string') { q.u = pulisciTesto(n.u, MAX_UNITA); qualcosa = true; }
+                        if (qualcosa) f.n = q;
+                    }
+                }
+                return (f.s || f.n) ? f : null;
+            }
+            // dal testo salvato (JSON) al formato; null se vuoto, rovinato o senza regole
+            function leggi(grezzo) {
+                if (grezzo === undefined || grezzo === null || grezzo === '') return null;
+                if (typeof grezzo === 'string') {
+                    if (grezzo.length > 4000) return null;
+                    try { grezzo = JSON.parse(grezzo); } catch (e) { return null; }
+                }
+                return norma(grezzo);
+            }
+            // dal formato al testo da salvare ('' = nessuna scelta)
+            function scrivi(f) {
+                const g = norma(f);
+                if (!g) return '';
+                const o = {};
+                if (g.s) { o.s = Object.create(null); Object.keys(g.s).forEach(k => { o.s[k] = g.s[k]; }); }
+                if (g.n) o.n = g.n;
+                return JSON.stringify(o);
+            }
+
+            // ---------- numeri
+            const RE_NUMERO = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?$/;
+            // solo un numero intero o decimale, col punto o con la virgola: '1.50', '21,4', '-3'. Niente '1 h', date, parole.
+            function numeroDi(v) {
+                if (typeof v === 'number') return isFinite(v) ? v : null;
+                if (typeof v !== 'string') return null;
+                const s = v.trim();
+                if (!RE_NUMERO.test(s)) return null;
+                const n = Number(s.replace(',', '.'));
+                return isFinite(n) ? n : null;
+            }
+            const separa = t => amb.inglese ? t : t.replace('.', ',');
+            // arrotondamento come a scuola (1,005 -> 1,01; 2,5 -> 3), sempre con 'dec' cifre dopo la virgola
+            function fisso(y, dec) {
+                const a = Math.abs(y);
+                let r = Number(Math.round(Number(a + 'e' + dec)) + 'e-' + dec);
+                if (!isFinite(r)) r = a;                        // numeri scritti con l'esponente: li arrotonda toFixed
+                const t = r.toFixed(dec);
+                return (y < 0 && /[1-9]/.test(t) ? '-' : '') + t;
+            }
+            // un numero calcolato senza le code dei conti in virgola mobile (0,1 + 0,2), al massimo 'maxDec' decimali
+            function netto(y, maxDec) {
+                let t = fisso(y, maxDec);
+                if (t.indexOf('.') >= 0 && t.indexOf('e') < 0) t = t.replace(/0+$/, '').replace(/\.$/, '');
+                return t;
+            }
+            // testo e unita' di un numero col formato 'numero'. grezzo: il testo arrivato (se c'e' e non si fanno conti resta lui)
+            // null se il conto non da' un numero vero (valori enormi): si mostra come sempre
+            function numero(q, x, grezzo, unita, maxDec) {
+                const per = q.per === undefined ? 1 : q.per, y = x * per;
+                if (!isFinite(y)) return null;
+                let t;
+                if (q.dec !== undefined) t = fisso(y, q.dec);
+                else if (per === 1 && typeof grezzo === 'string' && maxDec === undefined) t = grezzo.trim().replace(',', '.').replace(/^\+/, '');
+                else t = netto(y, maxDec === undefined ? 6 : maxDec);
+                return { tipo: 'numero', testo: separa(t), unita: q.u === undefined ? (unita || '') : q.u };
+            }
+
+            // ---------- durate
+            function durata(sec, come) {
+                const giorno = amb.inglese ? 'd' : 'g';
+                const a = Math.abs(sec);
+                let t;
+                if (come === 'min') t = Math.round(a / 60) + ' min';
+                else if (come === 'hms') {
+                    const s = Math.round(a), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, p = [];
+                    if (h) p.push(h + ' h');
+                    if (m) p.push(m + ' min');
+                    if (r || !p.length) p.push(r + ' s');
+                    t = p.join(' ');
+                } else if (come === 'gh') {
+                    const ore = Math.round(a / 3600);
+                    if (ore < 1) t = Math.round(a / 60) + ' min';
+                    else { const g = Math.floor(ore / 24), o = ore % 24; t = g ? g + ' ' + giorno + (o ? ' ' + o + ' h' : '') : o + ' h'; }
+                } else {
+                    const mt = Math.round(a / 60), h = Math.floor(mt / 60), m = mt % 60;
+                    if (come === 'orologio') t = h + ':' + (m < 10 ? '0' : '') + m;
+                    else t = h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
+                }
+                return (sec < 0 && /[1-9]/.test(t) ? '-' : '') + t;
+            }
+
+            // ---------- date e ore (sensori che danno una data: '2026-11-26T20:00:00+00:00')
+            const RE_DATA = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[-+]\d{2}:?\d{2})?)?$/;
+            function dataOra(grezzo, come) {
+                if (!RE_DATA.test(grezzo)) return null;
+                const soloData = grezzo.length === 10;
+                if (soloData && come === 'ora') return null;
+                const d = new Date(soloData ? grezzo + 'T12:00:00' : grezzo.replace(' ', 'T'));
+                if (isNaN(d.getTime())) return null;
+                try {
+                    const o = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false };
+                    if (amb.fuso && !soloData) o.timeZone = amb.fuso;
+                    const p = {};
+                    new Intl.DateTimeFormat('it-IT', o).formatToParts(d).forEach(x => { p[x.type] = x.value; });
+                    const ora = (p.hour === '24' ? '00' : p.hour) + ':' + p.minute;
+                    if (come === 'ora') return ora;
+                    if (come === 'data') return p.day + '/' + p.month + '/' + p.year;
+                    return p.day + '/' + p.month + (soloData ? '' : ' ' + ora);
+                } catch (e) { return null; }
+            }
+
+            // ---------- la domanda: che cosa mostro?
+            // -> { tipo: 'stato'|'numero'|'durata'|'data', testo, unita } oppure null (nessuna regola: si mostra come sempre)
+            function mostra(f, stato, unita) {
+                if (!f || stato === undefined || stato === null) return null;
+                const grezzo = String(stato).trim();
+                if (f.s) {
+                    const k = grezzo.toLowerCase();
+                    if (ha(f.s, k)) { const e = f.s[k]; return { tipo: 'stato', testo: NOTE[e] ? tr(e) : e, unita: '', etichetta: e }; }
+                }
+                if (!f.n || grezzo === '') return null;
+                if (f.n.t === 'data') { const t = dataOra(grezzo, f.n.come); return t === null ? null : { tipo: 'data', testo: t, unita: '' }; }
+                const x = numeroDi(typeof stato === 'number' ? stato : grezzo);
+                if (x === null) return null;
+                if (f.n.t === 'durata') { const sec = x * DA[f.n.da]; return isFinite(sec) ? { tipo: 'durata', testo: durata(sec, f.n.come), unita: '' } : null; }
+                return numero(f.n, x, typeof stato === 'number' ? null : grezzo, unita);
+            }
+            // un valore dello storico (un numero; per i sensori acceso/spento 1 o 0) col formato dell'entita'; null = come sempre
+            const SU = ['on', 'open', 'detected', 'true', 'home', 'unlocked'], GIU = ['off', 'closed', 'clear', 'false', 'not_home', 'locked'];
+            function storico(f, v, binario, unita) {
+                if (!f || typeof v !== 'number' || !isFinite(v)) return null;
+                if (binario) {
+                    if (!f.s) return null;
+                    const chiavi = v >= 0.5 ? SU : GIU;
+                    for (let i = 0; i < chiavi.length; i++) if (ha(f.s, chiavi[i])) { const e = f.s[chiavi[i]]; return NOTE[e] ? tr(e) : e; }
+                    return null;
+                }
+                if (!f.n || f.n.t === 'data') return null;
+                if (f.n.t === 'durata') { const sec = v * DA[f.n.da]; return isFinite(sec) ? durata(sec, f.n.come) : null; }
+                // senza cifre scelte: due decimali, di piu' solo per i numeri piccoli (un valore convertito in un'unita' grande non deve diventare zero)
+                const y = Math.abs(v * (f.n.per === undefined ? 1 : f.n.per));
+                const m = numero(f.n, v, null, unita, y >= 1 || y === 0 ? 2 : (y >= 0.01 ? 3 : 6));
+                return m ? m.testo + (m.unita ? ' ' + m.unita : '') : null;
+            }
+            // il testo intero su una riga: '21,5 °C', 'Aperto', '1 h 30 min'
+            function riga(m) { return m ? m.testo + (m.unita ? ' ' + m.unita : '') : ''; }
+
+            return { PRONTE, NOTE, chiaviCoppia, DA, COME_DURATA, COME_DATA, MAX_TESTO, MAX_STATI, MAX_UNITA, PER_MIN, PER_MAX,
+                     pulisciTesto, chiaveStato, norma, leggi, scrivi, numeroDi, mostra, storico, riga, tr };
+        }
+        // ===== VALORE MOSTRATO: fine del nucleo =====
+
+        const VM_PREFISSO = 'valore::';
+        const VM_TESTI = ['sensor', 'binary_sensor', 'switch', 'input_boolean', 'cover', 'lock', 'fan'];   // dove l'app sa mostrare le parole scelte
+        const VM_NUMERI = ['sensor'];                                                                       // dove ha senso il formato del numero
+        // le due righe sempre presenti: stato del dispositivo -> come lo si dice a una persona
+        const VM_CASI = { on: 'Quando è acceso o attivo (on)', off: 'Quando è spento o a riposo (off)', open: 'Quando è aperta (open)', closed: 'Quando è chiusa (closed)',
+                          unlocked: 'Quando è aperta (unlocked)', locked: 'Quando è chiusa a chiave (locked)', home: 'Quando è in casa (home)', not_home: 'Quando è fuori casa (not_home)' };
+        let vmGrezzi = {};                  // entita' -> testo JSON salvato
+        let vmId = null, vmDominio = '', vmStato = '', vmUnita = '', vmCoppia = null, vmSporco = false, vmPronto = false, vmChiedendo = false, vmFuocoPrima = null;
+        let vmGiro = 0, vmAperta = 0;       // quante aperture (una lettura lenta non deve riempire una finestrella riaperta) e quando l'ultima
+        function vmT(t) { return window.WH_T ? window.WH_T(t) : t; }
+        function vmEsc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        const VM_INGLESE = (document.documentElement.getAttribute('lang') || 'it').slice(0, 2).toLowerCase() === 'en';
+        const vmN = whValoriNucleo({ inglese: VM_INGLESE, fuso: '', tr: vmT });
+        const vmHa = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+        const vmEl = id => document.getElementById(id);
+
+        // le scelte arrivano insieme alle icone: qui si separano (lo chiama init dopo aver letto /api/icons)
+        function vmDividi() {
+            vmGrezzi = {};
+            try {
+                Object.keys(customIcons).forEach(k => {
+                    if (k.indexOf(VM_PREFISSO) !== 0) return;
+                    if (typeof customIcons[k] === 'string' && customIcons[k]) vmGrezzi[k.slice(VM_PREFISSO.length)] = customIcons[k];
+                    delete customIcons[k];
+                });
+            } catch (e) {}
+        }
+        // si rilegge a ogni apertura della finestrella (una lettura del database, piccola): cosi' si parte sempre da
+        // quello che c'e' davvero sul server, anche con due schede aperte o se la lettura all'avvio non era riuscita
+        async function vmRileggi() {
+            const res = await fetch('/api/icons', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok || res.redirected) throw new Error('lettura');
+            const tutte = await res.json();
+            if (!tutte || typeof tutte !== 'object' || Array.isArray(tutte)) throw new Error('lettura');
+            const nuove = {};
+            Object.keys(tutte).forEach(k => { if (k.indexOf(VM_PREFISSO) === 0 && typeof tutte[k] === 'string' && tutte[k]) nuove[k.slice(VM_PREFISSO.length)] = tutte[k]; });
+            return nuove;            // (la mette da parte chi l'ha chiesta, se nel frattempo la finestrella non e' stata chiusa o riaperta)
+        }
+        function vmCardDi(id) { return Array.from(document.querySelectorAll('.hk-card-source')).find(c => c.dataset.id === id) || null; }
+        function vmDominioDi(id, card) { return (card && card.dataset.domain) || String(id || '').split('.')[0]; }
+
+        // lo chiama openEditModal a ogni apertura: il tasto c'e' solo per i dispositivi dove l'app sa usarlo
+        function vmPrepara(tipo, id) {
+            const tasto = vmEl('vm-apri');
+            if (vmEl('vm-modal').classList.contains('active')) vmChiudi(true);
+            if (!tasto) return;
+            const ok = tipo === 'entity' && VM_TESTI.indexOf(vmDominioDi(id, vmCardDi(id))) >= 0;
+            tasto.hidden = !ok;
+            if (ok) vmSegno(id);
+        }
+        // il puntino sul tasto dice che per questo dispositivo c'e' gia' una scelta
+        function vmSegno(id) {
+            const tasto = vmEl('vm-apri');
+            if (!tasto) return;
+            const c = !!vmN.leggi(vmGrezzi[id]);
+            tasto.classList.toggle('vm-con-scelta', c);
+            tasto.title = c ? 'Per questo dispositivo hai già scelto come si legge nell\'app' : 'Scegli come si legge nell\'app lo stato di questo dispositivo';
+        }
+
+        // ---------------------------------------------------------------- apertura e chiusura
+        async function vmApri() {
+            if (editingType !== 'entity' || !editingId) return;
+            const card = vmCardDi(editingId);
+            vmId = editingId;
+            vmDominio = vmDominioDi(vmId, card);
+            vmStato = card && card.dataset.state !== undefined ? card.dataset.state : '';
+            vmUnita = (card && card.dataset.unita) || '';
+            vmSporco = false; vmPronto = false;
+            const giro = ++vmGiro;
+            vmAperta = Date.now();
+            vmFuocoPrima = document.activeElement;
+            try { if (vmFuocoPrima && vmFuocoPrima.blur) vmFuocoPrima.blur(); } catch (e) {}
+            vmEl('vm-nome').textContent = (vmEl('edit-custom-name').value || '').trim() || (card ? card.dataset.originalName : '') || vmId;
+            vmEl('vm-adesso').textContent = vmStato === '' || vmStato === 'unavailable' || vmStato === 'unknown' ? '—' : vmStato + (vmUnita ? ' ' + vmUnita : '');
+            vmEl('vm-adesso-nota').hidden = !(vmStato === '' || vmStato === 'unavailable' || vmStato === 'unknown');
+            vmAvviso('');
+            vmEl('vm-corpo').setAttribute('aria-busy', 'true');
+            try { vmEl('vm-corpo').setAttribute('inert', ''); } catch (e) {}       // mentre legge i campi non si toccano, nemmeno con la tastiera
+            vmEl('vm-salva').disabled = true; vmEl('vm-ripristina').disabled = true;
+            vmEl('vm-modal').classList.add('active');
+            vmEl('vm-finestra').scrollTop = 0;
+            document.body.classList.add('vm-aperta');          // il riquadro "Aggiornamento disponibile" coprirebbe i tasti in basso
+            try { vmEl('edit-modal').setAttribute('inert', ''); } catch (e) {}
+            document.addEventListener('keydown', vmTasti, true);
+            try { vmEl('vm-finestra').focus({ preventScroll: true }); } catch (e) {}
+            let letto = true, lette = null;
+            try { lette = await vmRileggi(); } catch (e) { letto = false; }
+            if (giro !== vmGiro || !vmEl('vm-modal').classList.contains('active')) return;      // nel frattempo e' stata chiusa o riaperta
+            if (letto) vmGrezzi = lette;
+            vmRiempi(vmN.leggi(vmGrezzi[vmId]));
+            vmEl('vm-corpo').removeAttribute('aria-busy');
+            try { vmEl('vm-corpo').removeAttribute('inert'); } catch (e) {}
+            if (!letto) { vmAvviso('Non riesco a leggere le scelte già salvate. Ricarica la pagina prima di cambiare qualcosa.'); return; }
+            vmPronto = true;
+            vmEl('vm-salva').disabled = false;
+            vmEl('vm-ripristina').disabled = !vmN.leggi(vmGrezzi[vmId]);
+            vmSegno(vmId);
+        }
+        function vmChiudi(subito) {
+            vmEl('vm-modal').classList.remove('active');
+            document.body.classList.remove('vm-aperta');
+            vmGiro++;                                           // una lettura ancora in viaggio non riguarda piu' nessuno
+            document.removeEventListener('keydown', vmTasti, true);
+            try { vmEl('edit-modal').removeAttribute('inert'); } catch (e) {}
+            vmSporco = false; vmPronto = false;
+            if (subito !== true && vmFuocoPrima && vmFuocoPrima.focus) { try { vmFuocoPrima.focus({ preventScroll: true }); } catch (e) {} }
+            vmFuocoPrima = null;
+        }
+        // chiusura chiesta dalla persona (X, Annulla, Esc, clic fuori): se ha cambiato qualcosa si chiede prima
+        async function vmEsci() {
+            if (vmChiedendo) return;
+            if (vmSporco) {
+                vmChiedendo = true;
+                let si = false;
+                try { si = await chiedi('Hai cambiato qualcosa: chiudere senza salvare?', { titolo: 'Come si legge nell\'app', si: 'Chiudi senza salvare', no: 'Resta qui' }); } catch (e) { si = true; }
+                vmChiedendo = false;
+                if (!si) return;
+            }
+            vmChiudi();
+        }
+        function vmVelo(e) { if (e && e.target === vmEl('vm-modal') && Date.now() - vmAperta > 700) vmEsci(); }      // (il secondo clic di un doppio clic sul tasto cade qui)
+        // Esc chiude SOLO la finestrella (preso prima degli altri: il campo di ricerca delle icone chiuderebbe la finestra sotto)
+        function vmTasti(e) {
+            if (e.key !== 'Escape' || vmChiedendo) return;
+            e.preventDefault(); e.stopPropagation();
+            vmEsci();
+        }
+        function vmAvviso(testo) {
+            const a = vmEl('vm-avviso');
+            a.textContent = testo || ''; a.hidden = !testo;
+            if (testo) { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) {} }       // la finestrella puo' scorrere: l'avviso sta in cima
+        }
+
+        // ---------------------------------------------------------------- la finestrella si riempie da capo a ogni apertura
+        function vmRiga(chiave, testo, fissa) {
+            const r = document.createElement('div');
+            r.className = 'vm-riga' + (fissa ? ' vm-fissa' : '');
+            const a = document.createElement('div'), b = document.createElement('div');
+            if (fissa) {
+                const e = document.createElement('div');
+                e.className = 'vm-caso'; e.textContent = VM_CASI[chiave] || chiave;
+                r.dataset.chiave = chiave;
+                a.appendChild(e);
+            } else {
+                const l = document.createElement('label'); l.textContent = 'Quando il dispositivo dice';
+                const k = document.createElement('input');
+                k.type = 'text'; k.className = 'vm-k'; k.value = chiave || ''; k.maxLength = vmN.MAX_TESTO; k.placeholder = 'es. unavailable';
+                k.setAttribute('autocomplete', 'off'); k.setAttribute('autocapitalize', 'off'); k.setAttribute('spellcheck', 'false'); k.setAttribute('aria-label', 'Quando il dispositivo dice');
+                a.appendChild(l); a.appendChild(k);
+            }
+            const l2 = document.createElement('label'); l2.textContent = 'l\'app scrive';
+            const t = document.createElement('input');
+            t.type = 'text'; t.className = 'vm-t'; t.value = testo || ''; t.maxLength = vmN.MAX_TESTO; t.placeholder = 'es. Aperto';
+            t.setAttribute('autocomplete', 'off'); t.setAttribute('aria-label', 'L\'app scrive');
+            b.appendChild(l2); b.appendChild(t);
+            r.appendChild(a); r.appendChild(b);
+            if (!fissa) {
+                const via = document.createElement('button');
+                via.type = 'button'; via.className = 'vm-via'; via.title = 'Togli questa riga'; via.setAttribute('aria-label', 'Togli questa riga'); via.textContent = '×';
+                via.onclick = () => { r.remove(); vmCambiato(); };
+                r.appendChild(via);
+            }
+            return r;
+        }
+        function vmRiempi(f) {
+            const s = (f && f.s) || {}, n = (f && f.n) || null;
+            const conTesti = VM_TESTI.indexOf(vmDominio) >= 0, conNumeri = VM_NUMERI.indexOf(vmDominio) >= 0;
+            // le due righe fisse: sempre, tranne per un sensore che non dice on/off (li' i casi li scrive l'installatore)
+            const coppia = vmN.chiaviCoppia(vmDominio), st = String(vmStato || '').toLowerCase();
+            vmCoppia = (vmDominio !== 'sensor' || coppia.indexOf(st) >= 0 || coppia.some(k => vmHa(s, k))) ? coppia : null;
+            vmEl('vm-sez-testi').hidden = !conTesti;
+            vmEl('vm-sez-numeri').hidden = !conNumeri;
+            vmEl('vm-coppie').hidden = !vmCoppia;
+            vmEl('vm-inverti').hidden = !vmCoppia;
+            vmEl('vm-nota-cover').hidden = vmDominio !== 'cover';
+            const sel = vmEl('vm-pronte');
+            sel.innerHTML = '';
+            const prima = document.createElement('option'); prima.value = ''; prima.textContent = vmT('Scegli una coppia…'); sel.appendChild(prima);
+            vmN.PRONTE.forEach((c, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = vmT(c[0]) + ' / ' + vmT(c[1]); sel.appendChild(o); });
+            const righe = vmEl('vm-righe');
+            righe.innerHTML = '';
+            if (vmCoppia) vmCoppia.forEach(k => righe.appendChild(vmRiga(k, s[k] || '', true)));
+            Object.keys(s).forEach(k => { if (!vmCoppia || vmCoppia.indexOf(k) < 0) righe.appendChild(vmRiga(k, s[k], false)); });
+            // un sensore che dice una parola (per esempio "idle") e non ha ancora scelte: la prima riga e' gia' pronta con quella parola
+            // (non per una data: li' serve "Data e ora" piu' sotto. La riga e' solo un aiuto: lasciata vuota non conta)
+            if (!vmCoppia && !Object.keys(s).length && conTesti && st && vmN.numeroDi(st) === null && st !== 'unavailable' && st !== 'unknown' && st !== 'none' && !/^\d{4}-\d{2}-\d{2}/.test(st)) {
+                const pronta = vmRiga(st, '', false);
+                pronta.dataset.pronta = '1';
+                righe.appendChild(pronta);
+            }
+            // numeri
+            vmEl('vm-tipo').value = n ? n.t : '';
+            vmEl('vm-dec').value = n && n.t === 'numero' && n.dec !== undefined ? String(n.dec) : '';
+            vmEl('vm-per').value = n && n.t === 'numero' && n.per !== undefined ? String(n.per).replace('.', VM_INGLESE ? '.' : ',') : '1';
+            const uModo = n && n.t === 'numero' && n.u !== undefined ? (n.u === '' ? 'nessuna' : 'scrivo') : 'arriva';
+            vmEl('vm-u-modo').value = uModo;
+            vmEl('vm-u').value = uModo === 'scrivo' ? n.u : '';
+            const u = String(vmUnita || '').toLowerCase();
+            vmEl('vm-da').value = n && n.t === 'durata' ? n.da : (u === 's' || u === 'sec' ? 's' : (u === 'min' || u === 'm' ? 'min' : (u === 'd' || u === 'g' || u === 'day' || u === 'days' ? 'g' : 'h')));
+            vmEl('vm-come-durata').value = n && n.t === 'durata' ? n.come : 'hm';
+            vmEl('vm-come-data').value = n && n.t === 'data' ? n.come : 'dataora';
+            vmEl('vm-prova').value = (vmStato === 'unavailable' || vmStato === 'unknown') ? '' : (vmStato || '');
+            vmVedi();
+        }
+        // dal contenuto della finestrella al formato; errore = testo da mostrare alla persona
+        function vmLeggiForm() {
+            const out = {}, s = Object.create(null);
+            let errore = '', quanti = 0;
+            if (!vmEl('vm-sez-testi').hidden) {
+                Array.from(vmEl('vm-righe').children).forEach(r => {
+                    const fissa = r.classList.contains('vm-fissa');
+                    const k = vmN.chiaveStato(fissa ? r.dataset.chiave : r.querySelector('.vm-k').value);
+                    const grezzo = r.querySelector('.vm-t').value, t = vmN.pulisciTesto(grezzo, vmN.MAX_TESTO);
+                    if (/[<>]/.test(grezzo)) errore = errore || 'Non si possono usare i segni < e >.';
+                    if (!k && !t) return;                                   // riga lasciata vuota
+                    if (!fissa && !k) { errore = errore || 'Scrivi che cosa dice il dispositivo oppure togli la riga.'; return; }
+                    if (!t) { if (!fissa && !r.dataset.pronta) errore = errore || 'Scrivi cosa deve apparire oppure togli la riga.'; return; }
+                    if (vmHa(s, k)) { errore = errore || 'Hai scritto due volte lo stesso caso.'; return; }
+                    s[k] = t; quanti++;
+                });
+                if (quanti > vmN.MAX_STATI) errore = errore || 'Si possono avere al massimo 12 casi.';
+                if (quanti) out.s = s;
+            }
+            if (!vmEl('vm-sez-numeri').hidden) {
+                const tipo = vmEl('vm-tipo').value;
+                if (tipo === 'durata') out.n = { t: 'durata', da: vmEl('vm-da').value, come: vmEl('vm-come-durata').value };
+                else if (tipo === 'data') out.n = { t: 'data', come: vmEl('vm-come-data').value };
+                else if (tipo === 'numero') {
+                    const q = { t: 'numero' };
+                    const dec = vmEl('vm-dec').value;
+                    if (dec !== '') q.dec = parseInt(dec, 10);
+                    const perTesto = vmEl('vm-per').value.trim(), per = perTesto === '' ? 1 : vmN.numeroDi(perTesto);
+                    if (per === null || !(per >= vmN.PER_MIN && per <= vmN.PER_MAX)) errore = errore || 'In «Moltiplica il valore per» serve un numero maggiore di zero, né troppo piccolo né troppo grande (per esempio 0,001).';
+                    else if (per !== 1) q.per = per;
+                    const um = vmEl('vm-u-modo').value;
+                    if (um === 'nessuna') q.u = '';
+                    else if (um === 'scrivo') {
+                        const ug = vmEl('vm-u').value, uu = vmN.pulisciTesto(ug, vmN.MAX_UNITA);
+                        if (/[<>]/.test(ug)) errore = errore || 'Non si possono usare i segni < e >.';
+                        if (!uu) errore = errore || 'Scrivi l\'unità oppure scegli «Come arriva».';
+                        else q.u = uu;
+                    }
+                    out.n = q;
+                }
+            }
+            return { formato: vmN.norma(out), errore };
+        }
+        // mostra i campi del tipo scelto e l'anteprima: quello che scrivera' l'app
+        function vmVedi() {
+            const tipo = vmEl('vm-tipo').value;
+            vmEl('vm-campi-numero').hidden = tipo !== 'numero';
+            vmEl('vm-campi-durata').hidden = tipo !== 'durata';
+            vmEl('vm-campi-data').hidden = tipo !== 'data';
+            vmEl('vm-u').hidden = vmEl('vm-u-modo').value !== 'scrivo';
+            const r = vmLeggiForm(), prova = vmEl('vm-prova').value.trim();
+            const el = vmEl('vm-anteprima'), nota = vmEl('vm-anteprima-nota');
+            if (prova === '') { el.textContent = '—'; nota.textContent = vmT('Scrivi qui sopra un valore per provare.'); return; }
+            const m = vmN.mostra(r.formato, prova, vmUnita);
+            if (m) { el.textContent = vmN.riga(m); nota.textContent = ''; }
+            else { el.textContent = prova + (vmUnita ? ' ' + vmUnita : ''); nota.textContent = vmT('Per questo valore non hai scelto niente: l\'app lo scrive come adesso.'); }
+        }
+        // (se la lettura non e' riuscita non si puo' salvare: l'avviso resta e chiudendo non si chiede niente)
+        function vmCambiato() { if (vmPronto) { vmSporco = true; vmAvviso(''); } vmVedi(); }
+        function vmCoppiaPronta() {
+            const i = vmEl('vm-pronte').value;
+            if (i === '' || !vmCoppia) return;
+            const c = vmN.PRONTE[parseInt(i, 10)], fisse = vmEl('vm-righe').querySelectorAll('.vm-riga.vm-fissa .vm-t');
+            if (!c || fisse.length < 2) return;
+            fisse[0].value = c[0]; fisse[1].value = c[1];
+            vmEl('vm-pronte').value = '';
+            vmCambiato();
+        }
+        function vmInverti() {
+            const fisse = vmEl('vm-righe').querySelectorAll('.vm-riga.vm-fissa .vm-t');
+            if (fisse.length < 2) return;
+            const a = fisse[0].value; fisse[0].value = fisse[1].value; fisse[1].value = a;
+            vmCambiato();
+        }
+        function vmAggiungi() {
+            const righe = vmEl('vm-righe');
+            if (righe.children.length >= vmN.MAX_STATI) { vmAvviso('Si possono avere al massimo 12 casi.'); return; }
+            const r = vmRiga('', '', false);
+            righe.appendChild(r);
+            const k = r.querySelector('.vm-k'); if (k) k.focus();
+            vmCambiato();
+        }
+
+        // ---------------------------------------------------------------- salvataggio: una scelta alla volta, controllando la risposta
+        async function vmManda(id, testo) {
+            const corpo = {}; corpo[VM_PREFISSO + id] = testo;
+            const res = await fetch('/api/icons', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+            if (!res.ok || res.redirected) throw new Error('salvataggio');
+            const r = await res.json();
+            if (!r || r.status !== 'success') throw new Error('salvataggio');
+        }
+        async function vmSalva(ripristina) {
+            if (!vmPronto || !vmId) return;
+            let testo = '', frase = '';
+            if (ripristina !== true) {
+                const r = vmLeggiForm();
+                if (r.errore) { vmAvviso(r.errore); return; }
+                testo = vmN.scrivi(r.formato);
+                const prova = vmEl('vm-prova').value.trim(), m = prova === '' ? null : vmN.mostra(r.formato, prova, vmUnita);
+                if (testo && m) frase = vmN.riga(m);
+            }
+            const tasti = [vmEl('vm-salva'), vmEl('vm-ripristina')];
+            tasti.forEach(t => { t.disabled = true; });
+            const id = vmId, giro = vmGiro;                     // il dispositivo e l'apertura di QUESTO salvataggio
+            const stessa = () => giro === vmGiro && vmEl('vm-modal').classList.contains('active');
+            try { await vmManda(id, testo); }
+            catch (e) {
+                if (stessa()) { vmAvviso('Non sono riuscito a salvare. Controlla la connessione e riprova.'); vmEl('vm-salva').disabled = false; vmEl('vm-ripristina').disabled = !vmN.leggi(vmGrezzi[id]); }
+                else showToast(vmEsc(vmT('Non sono riuscito a salvare. Controlla la connessione e riprova.')), 'error');
+                return;
+            }
+            if (testo) vmGrezzi[id] = testo; else delete vmGrezzi[id];
+            if (stessa()) vmChiudi();
+            if (editingType === 'entity' && editingId === id) vmSegno(id);
+            showToast(testo ? vmEsc(vmT('Salvato.')) + (frase ? ' ' + vmEsc(vmT('Nell\'app si leggerà:')) + ' <b data-no-tr>' + vmEsc(frase) + '</b>' : '')
+                            : vmEsc(vmT('Tolto: nell\'app si legge di nuovo come prima.')), 'success');
+        }
+        window.vmPrepara = vmPrepara; window.vmDividi = vmDividi; window.vmApri = vmApri; window.vmVelo = vmVelo;
+        (function vmAggancia() {
+            const m = vmEl('vm-modal');
+            if (!m) return;
+            m.addEventListener('input', e => { if (e.target && e.target.id !== 'vm-prova') vmCambiato(); else vmVedi(); });
+            m.addEventListener('change', e => { if (e.target && e.target.id === 'vm-pronte') vmCoppiaPronta(); else if (e.target && e.target.id !== 'vm-prova') vmCambiato(); });
+            vmEl('vm-aggiungi').onclick = vmAggiungi;
+            vmEl('vm-inverti').onclick = vmInverti;
+            vmEl('vm-salva').onclick = () => vmSalva(false);
+            vmEl('vm-ripristina').onclick = () => vmSalva(true);
+            vmEl('vm-annulla').onclick = vmEsci;
+            vmEl('vm-chiudi').onclick = vmEsci;
+        })();
+        })();
+        // ===================================================================== VALORE MOSTRATO: fine
+    </script>
+
+    <script>
         lucide.createIcons();
 
         let config = {}; 
@@ -8282,6 +8967,7 @@ function createSubRoomFromInput() {
             
             document.getElementById('edit-modal').classList.add('active'); 
             hideDeleteConfirm(); 
+            if (typeof vmPrepara === 'function') vmPrepara(type, id);        // [VALORE MOSTRATO] il tasto "Come si legge nell'app" c'e' solo per i dispositivi
             
             const nameSection = document.getElementById('edit-name-section');
             const iconSection = document.getElementById('edit-icon-section');
@@ -8458,6 +9144,7 @@ if (editingType === 'room') {
 
         async function init() {
             try { const res = await fetch('/api/icons'); if(res.ok) customIcons = await res.json(); } catch(e) {}
+            if (typeof vmDividi === 'function') vmDividi();                 // [VALORE MOSTRATO] le scelte 'valore::<entita>' escono dalla mappa delle icone
             try { const res = await fetch('/api/names'); if(res.ok) customNames = await res.json(); } catch(e) {}
             
             document.querySelectorAll('.entity-list-source .hk-card-source').forEach(card => {
