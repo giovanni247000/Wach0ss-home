@@ -6601,6 +6601,13 @@ html.wh-scala .imp-pagina {
                     <span class="imp-valore" id="imp-val-scala" data-no-tr></span>
                     <i data-lucide="chevron-right" class="imp-freccia"></i>
                 </button>
+                <!-- SALVASCHERMO (01/12/2026): la sua pagina la disegna static/salvaschermo/pannello.js (script "SALVASCHERMO" in fondo) -->
+                <button type="button" class="imp-riga" data-apri="salvaschermo" onclick="impApri('salvaschermo')">
+                    <span class="acc-ico c-arcobaleno"><i data-lucide="monitor-play"></i></span>
+                    <span class="imp-testo"><b>Salvaschermo</b><small>Animazioni 3D, foto e orologio quando non usi l'app</small><small class="imp-ora" id="imp-ora-salvaschermo" data-no-tr></small></span>
+                    <span class="imp-valore" id="imp-val-salvaschermo" data-no-tr></span>
+                    <i data-lucide="chevron-right" class="imp-freccia"></i>
+                </button>
             </div>
 
             <div class="imp-etichetta">Fluidità</div>
@@ -7162,6 +7169,13 @@ html.wh-scala .imp-pagina {
                     </button>
                 </div>
                 <div class="imp-nota" id="imp-scala-nota">Vale solo per questo dispositivo. Più piccola: entrano più card e più testo, utile sugli schermi piccoli. Più grande: testi e tasti più comodi.</div>
+            </div>
+
+            <!-- ======================= SALVASCHERMO (01/12/2026) =======================
+                 La riempie static/salvaschermo/pannello.js quando la si apre (testi suoi, in italiano e inglese: data-no-tr). -->
+            <div class="imp-cat" data-cat="salvaschermo">
+                <div class="imp-nota" id="ss-attesa">Caricamento...</div>
+                <div id="ss-pannello" data-no-tr></div>
             </div>
 
             <!-- ======================= PRESTAZIONI ======================= -->
@@ -9804,7 +9818,7 @@ function animate() {
     // roomSection, sotto-stanza e app-wrapper non cambiano mai per questa vista: prima
     // venivano ricercati nel DOM 60 volte al secondo, per ogni stanza aperta.
     const isRoomActive = roomSection.classList.contains('active');
-    const isModalActive = appWrapper.classList.contains('modal-active');
+    const isModalActive = appWrapper.classList.contains('modal-active') || document.documentElement.classList.contains('wh-ss-pieno');   // [SALVASCHERMO] sotto il salvaschermo il 3D riposa
     const isSubRoomActive = subRoomContent ? subRoomContent.classList.contains('active') : true;
 
     if (!isModalActive && isRoomActive && isSubRoomActive) {
@@ -9911,6 +9925,7 @@ async function fetchRealWeather() {
         const lon = locData.lon;
         const locName = locData.name;
         if (locData.timezone) window.__fusoCasa = locData.timezone;   // l'orologio dell'app segue l'ora di casa
+        window.whLuogo = { lat: +lat, lon: +lon, nome: locName, fuso: locData.timezone || '' };   // [SALVASCHERMO] sole e luna veri
 
         // 2. Aggiorna il nome della località nell'interfaccia
         const locElement = document.getElementById('weather-loc');
@@ -9925,6 +9940,8 @@ async function fetchRealWeather() {
         
         const currentTemp = Math.round(data.current.temperature_2m); 
         const details = getWeatherDetails(data.current.weather_code, data.current.is_day);
+        try { window.whMeteo = { temp: data.current.temperature_2m, codice: data.current.weather_code, giorno: data.current.is_day !== 0, desc: details.desc, icona: details.icon,
+            max: data.daily ? data.daily.temperature_2m_max[0] : null, min: data.daily ? data.daily.temperature_2m_min[0] : null, lat: +lat, lon: +lon, quando: Date.now() }; } catch (e) {}   // [SALVASCHERMO] meteo per l'orologio e le scene
 
         if (typeof WeatherEffects !== 'undefined') WeatherEffects.setWeather(details.anim);
         
@@ -12627,6 +12644,7 @@ function sendCoverCmd(action) {
     const camFoto = new Map();          // telecamera -> ultimo fotogramma { ora della richiesta, blob (telefono) | src (desktop) }
     const camMostrata = new WeakMap();  // immagine -> fotogramma che mostra { chiave, ora, url blob: da liberare }
     function camVisibile(img) {
+        if (document.documentElement.classList.contains('wh-ss-pieno')) return false;   // [SALVASCHERMO] coperta: niente richieste, niente live
         const finestra = img.closest('.bottom-modal');
         if (finestra && !finestra.classList.contains('active')) return false;       // finestra chiusa
         const sezione = img.closest('.room-section');
@@ -12718,7 +12736,7 @@ function sendCoverCmd(action) {
     }
     function aggiornaTelecamere(subito) {
         camLive();                                       // live delle Tapo su desktop (30/10/2026): solo quelle che si vedono
-        if (document.hidden) return;                     // app in secondo piano: niente richieste
+        if (document.hidden || document.documentElement.classList.contains('wh-ss-pieno')) return;   // app in secondo piano o sotto il salvaschermo: niente richieste
         if (!subito) giroImmagini++;
         const ora = Date.now();
         camImmagini().forEach((g, chiave) => {
@@ -12749,6 +12767,7 @@ function sendCoverCmd(action) {
         });
     }
     setInterval(() => aggiornaTelecamere(false), 2000); // Aggiorna ogni 2 secondi
+    window.whTelecamereSubito = function () { aggiornaTelecamere(true); };   // [SALVASCHERMO] al risveglio le immagini si aggiornano subito
     document.addEventListener('visibilitychange', () => { if (!document.hidden) aggiornaTelecamere(true); else camLive(); });   // nascosta: i live si fermano (30/10/2026; in WebKit no, vedi camLive)
 
 // ---------- TAPPARELLA: la finestra e' il comando ----------
@@ -14644,7 +14663,8 @@ document.addEventListener('visibilitychange', () => {
         sistema: 'Sistema e aggiornamenti',
         account: 'Profilo',
         automazioni: 'Automazioni',{% if annunci_attivo %} annunci: 'Annunci',{% endif %}
-        tinta: 'Tinta a scelta'
+        tinta: 'Tinta a scelta',
+        salvaschermo: 'Salvaschermo'
     };
     // pagine che si aprono da un'altra pagina: Indietro torna li' (anche da tablet) e nell'elenco resta scelta quella
     const GENITORE = { tinta: 'aspetto' };
@@ -14707,6 +14727,7 @@ document.addEventListener('visibilitychange', () => {
         if (nome === 'card' || nome === 'render3d') riempiCursori();
         if (nome === 'automazioni' && window.impAutomazioni) window.impAutomazioni.apri();{% if annunci_attivo %} if (nome === 'annunci' && window.impAnnunci) window.impAnnunci.apri();{% endif %}
         if (nome === 'tinta' && window.impTinta) window.impTinta.apri();
+        if (nome === 'salvaschermo' && window.whSalvaschermoApri) window.whSalvaschermoApri();   // [SALVASCHERMO]
         if (scroll) scroll.scrollTop = torna ? scrollGenitore : 0;
         aggiornaTesta(scroll);
     };
@@ -21639,5 +21660,63 @@ function hkOsserva(card) {
 })();
 </script>
 {% endif %}
+<!-- ===== SALVASCHERMO (01/12/2026): INIZIO =====
+     Impostazioni > Aspetto dell'app > Salvaschermo. Il codice sta in static/salvaschermo/ (motore.js, ospite.js, pannello.js,
+     scene/*.js) e si carica SOLO se il salvaschermo e' acceso su questo dispositivo (localStorage 'core_salvaschermo') o
+     quando si apre la sua pagina nelle Impostazioni: senza, la pagina fa esattamente quello che faceva prima.
+     Mentre copre tutto lo schermo <html> ha la classe 'wh-ss-pieno': telecamere e 3D delle stanze la guardano e riposano. -->
+<script>
+(function () {
+    var V = '2026-12-01a', BASE = '/static/salvaschermo/';
+    var EN = (document.documentElement.getAttribute('lang') || 'it').slice(0, 2).toLowerCase() === 'en';
+    var file = {};
+    function carica(nome) {
+        if (!file[nome]) file[nome] = new Promise(function (ok, ko) {
+            var s = document.createElement('script');
+            s.src = BASE + nome + '?v=' + V; s.async = true;
+            s.onload = function () { ok(); };
+            s.onerror = function () { delete file[nome]; ko(new Error(nome)); };
+            document.head.appendChild(s);
+        });
+        return file[nome];
+    }
+    function impostazioni() { try { return JSON.parse(localStorage.getItem('core_salvaschermo') || 'null'); } catch (e) { return null; } }
+    // a destra della riga nelle Impostazioni (sotto il titolo, da tablet): Spento, oppure il nome di quello che si e' scelto
+    function valore() {
+        var c = impostazioni(), t = EN ? 'Off' : 'Spento';
+        if (c && c.attivo) t = (c.etichetta && (EN ? c.etichetta.en : c.etichetta.it)) || (EN ? 'On' : 'Acceso');
+        ['imp-val-salvaschermo', 'imp-ora-salvaschermo'].forEach(function (id) { var v = document.getElementById(id); if (v && v.textContent !== t) v.textContent = t; });
+    }
+    window.whSalvaschermoApri = function () {
+        var box = document.getElementById('ss-pannello');
+        if (!box) return;
+        carica('motore.js').then(function () { return window.whSalvaschermo.pronto(); })
+            .then(function () { return carica('pannello.js'); })
+            .then(function () { window.whSalvaschermo.pannello(box); })
+            .catch(function () {
+                var n = document.getElementById('ss-attesa');
+                if (n) { n.hidden = false; n.textContent = EN ? 'The screensaver could not be loaded: check the connection and try again.' : 'Non sono riuscito a caricare il salvaschermo: controlla la connessione e riprova.'; }
+            });
+    };
+    window.addEventListener('wh-salvaschermo', valore);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', valore); else valore();
+    var c = impostazioni();
+    if (c && c.attivo) {
+        // acceso su questo dispositivo: il motore arriva dopo il caricamento della pagina, senza rallentarla. Se il file non
+        // arriva (server occupato, Wi-Fi che torna) si riprova: 5 s, 15 s, 45 s... fino a una volta ogni 5 minuti.
+        // 'load' su Safari puo' tardare molto (dirette delle telecamere): in quel caso si parte 5 s dopo DOMContentLoaded.
+        var partito = false;
+        var prova = function (n) { carica('motore.js').catch(function () { setTimeout(function () { prova(n + 1); }, Math.min(300000, 5000 * Math.pow(3, n))); }); };
+        var parti = function () { if (partito) return; partito = true; setTimeout(function () { prova(0); }, 1500); };
+        if (document.readyState === 'complete') parti();
+        else {
+            window.addEventListener('load', parti);
+            var riserva = function () { setTimeout(parti, 5000); };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', riserva); else riserva();
+        }
+    }
+})();
+</script>
+<!-- ===== SALVASCHERMO: FINE ===== -->
 </body>
 </html>
