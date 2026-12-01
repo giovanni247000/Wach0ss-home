@@ -61,14 +61,17 @@
     }, function (e) { threeInArrivo = null; throw e; });
     return threeInArrivo;
   }
+  // la stessa scena chiesta due volte mentre il suo file arriva (anteprima e «Prova adesso», tocchi rapidi): un solo
+  // caricamento e una sola attesa per tutti; se non arriva, la volta dopo si riprova
+  var inArrivo = {};
   SS.carica = function (id) {
     if (!/^[a-z0-9_]+$/.test(String(id))) return Promise.reject(new Error('scena sconosciuta'));
-    var pronta = definite[id] ? Promise.resolve(definite[id]) : new Promise(function (ok, ko) {
+    var pronta = definite[id] ? Promise.resolve(definite[id]) : inArrivo[id] || (inArrivo[id] = new Promise(function (ok, ko) {
       attese[id] = { ok: ok };
       caricaScript(BASE + 'scene/' + id + '.js?v=' + VERSIONE).then(function () {
         setTimeout(function () { if (attese[id]) { delete attese[id]; ko(new Error('la scena non si e\' registrata: ' + id)); } }, 0);
       }, function (e) { delete attese[id]; ko(e); });
-    });
+    }).then(function (def) { delete inArrivo[id]; return def; }, function (e) { delete inArrivo[id]; throw e; }));
     return pronta.then(function (def) { return def.three ? caricaThree().then(function () { return def; }) : def; });
   };
 

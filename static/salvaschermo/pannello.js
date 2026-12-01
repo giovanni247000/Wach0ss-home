@@ -63,7 +63,8 @@
     '.ss-pan .ss-anteprima{margin:6px 0 20px;display:flex;flex-direction:column;gap:12px}',
     '.ss-pan .ss-schermo{position:relative;width:100%;aspect-ratio:16/10;border-radius:20px;overflow:hidden;background:#000 center/cover no-repeat;',
     'box-shadow:0 0 0 1px rgba(255,255,255,.1),0 18px 40px rgba(0,0,0,.5)}',
-    '.ss-pan .ss-schermo .ss-vivo{position:absolute;left:0;top:0;width:100%;height:100%}',
+    '.ss-pan .ss-schermo .ss-vivo{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .45s ease}',
+    '.ss-pan .ss-schermo .ss-vivo.ss-pronto{opacity:1}',
     '.ss-pan .ss-schermo .ss-mini-ora{position:absolute;left:5%;bottom:7%;font-size:clamp(28px,9vw,54px);font-weight:200;letter-spacing:-.04em;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.5);pointer-events:none}',
     '.ss-pan .ss-schermo .ss-mini-ora.ss-centro{left:0;right:0;bottom:auto;top:50%;transform:translateY(-50%);text-align:center}',
     '.ss-pan .ss-schermo .ss-mini-ora.st-grande{font-weight:800}',
@@ -188,7 +189,10 @@
   function utileComeScatto(e) { return statiPossibili(e.id).length > 0; }
 
   // ------------------------------------------------------------------ la pagina
-  var radice = null, anteprima = null, cfg = null, controlloVivo = null, sorveglia = 0, urlFoto = [];
+  var radice = null, anteprima = null, cfg = null, controlloVivo = null, sorveglia = 0, urlGriglia = [];
+  // la foto nello sfondo dell'anteprima («Le tue foto»): il suo indirizzo, quale foto e', e un contatore che annulla
+  // le foto ancora in arrivo quando si sceglie altro
+  var fotoUrl = '', fotoId = '', fotoGiro = 0;
   // nome della scelta nelle due lingue: la riga delle Impostazioni lo mostra anche prima di caricare questi file
   function etichette(id) {
     if (id === 'giro') return { it: 'A rotazione', en: 'Rotation' };
@@ -215,20 +219,44 @@
   }
   SS.valoreRiga = function () { if (!cfg) cfg = SS.impostazioni(); aggiornaValoreRiga(); };
 
-  function fermaVivo() { if (controlloVivo) { try { controlloVivo.ferma(); } catch (e) {} controlloVivo = null; } }
+  // L'anteprima viva. Preparare una scena (la sua grafica 3D) ferma la pagina per una frazione di secondo, quindi:
+  // scelta una tessera si vede SUBITO la miniatura e la scena parte un attimo dopo (se si scorrono le tessere in fretta
+  // si prepara solo l'ultima); poi entra in dissolvenza appena ha disegnato. Cambiando solo l'orologio la scena continua.
+  var PAUSA_VIVO = 250, attesaVivo = 0, vivoId = '', vivoScelta = '';
+  function fermaVivo() {
+    clearTimeout(attesaVivo); attesaVivo = 0; vivoId = ''; vivoScelta = '';
+    if (anteprima) anteprima.vivo.classList.remove('ss-pronto');
+    if (controlloVivo) { try { controlloVivo.ferma(); } catch (e) {} controlloVivo = null; }
+  }
+  function avviaVivo() {
+    attesaVivo = 0;
+    if (!anteprima || controlloVivo || !vivoId || !SS.avviaScena) return;
+    if (!visibile()) { vivoId = ''; vivoScelta = ''; return; }          // ci riprova la sorveglia quando la pagina torna
+    var vivo = anteprima.vivo, casa = SS.casa ? SS.casa() : null;
+    var k = controlloVivo = SS.avviaScena(vivo, vivoId, { casa: casa || undefined, fps: 30, leggera: document.documentElement.classList.contains('wh-leggera'), livello: 4, suErrore: function () {} });
+    k.pronta.catch(function () {});
+    // finche' la scena e' viva si aspetta il primo fotogramma anche se tarda (rete lenta); a pagina nascosta e' fermo
+    (function guarda() {
+      if (controlloVivo !== k) return;
+      var st = k.stato();
+      if (st.fotogrammi > 0) { vivo.classList.add('ss-pronto'); return; }
+      if (st.vivo) requestAnimationFrame(guarda);
+    })();
+  }
   function visibile() {
     var c = document.querySelector('.imp-pagina.aperta #imp-dettaglio.aperta .imp-cat[data-cat="salvaschermo"].attiva');
     return !!(c && c.offsetWidth > 0 && radice && radice.isConnected && radice.offsetWidth > 0 && !document.hidden && !(SS.attivo && SS.attivo()));
   }
+  function revoca(lista) { lista.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); }
+  function liberaFoto() { if (fotoUrl) revoca([fotoUrl]); fotoUrl = ''; fotoId = ''; }
   function disegnaAnteprima() {
     if (!anteprima) return;
-    fermaVivo();
-    urlFoto.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); urlFoto = [];
     var box = anteprima.schermo, vivo = anteprima.vivo, voce = null, c = SS.catalogo ? SS.catalogo() : [];
-    vivo.innerHTML = ''; box.style.backgroundImage = '';
-    for (var i = 0; i < c.length; i++) if (c[i].id === cfg.scena) voce = c[i];
+    // la stessa scelta e' gia' in anteprima (o sta per partire): si aggiornano solo testi e orologio, la scena continua
+    var continua = !!(attesaVivo || (controlloVivo && controlloVivo.stato().vivo)) && vivoScelta === cfg.scena;
+    for (var i = 0; i < c.length; i++) if (c[i].id === (continua ? vivoId : cfg.scena)) voce = c[i];
     var nome = '', descr = '';
-    if (cfg.scena === 'giro') { nome = T('A rotazione'); descr = T('Una scena diversa ogni volta'); if (c.length) voce = c[Math.floor(Date.now() / 7000) % c.length]; }
+    if (cfg.scena === 'giro') { nome = T('A rotazione'); descr = T('Una scena diversa ogni volta'); if (c.length && !continua) voce = c[Math.floor(Date.now() / 7000) % c.length]; }
     else if (cfg.scena === 'foto') { nome = T('Le tue foto'); descr = T('Foto di questo dispositivo, con l\'orologio'); }
     else if (cfg.scena === 'orologio') { nome = T('Solo orologio'); descr = T('Grande e quasi al buio'); }
     else if (voce) { nome = nomeVoce(voce); descr = descrVoce(voce); }
@@ -239,19 +267,42 @@
     anteprima.ora.style.display = st === 'nessuno' || st === 'analogico' || st === 'flip' || ownClock ? 'none' : '';
     var casa = SS.casa ? SS.casa() : null, o = casa && casa.ora;
     if (o) { if (st === 'parole' && SS.aParole) anteprima.ora.innerHTML = SS.aParole(o.h, o.m); else anteprima.ora.textContent = o.testo; }
+    if (continua) return;
+    fermaVivo();
+    vivo.innerHTML = '';
+    var giro = ++fotoGiro;            // ogni ridisegno annulla le foto ancora in arrivo
     if (cfg.scena === 'foto') {
-      SS.foto.elenco().then(function (el) { if (el.length && anteprima) { var u = SS.foto.url(el[el.length - 1]); urlFoto.push(u); box.style.backgroundImage = 'url("' + u + '")'; } });
+      // la stessa foto resta com'e' (niente ricaricamento, niente lampo nero); una foto nuova si prepara prima di mostrarla
+      SS.foto.elenco().then(function (el) {
+        if (giro !== fotoGiro || !anteprima || anteprima.schermo !== box) return;
+        var ultima = el.length ? el[el.length - 1] : null;
+        if (!ultima) { box.style.backgroundImage = ''; liberaFoto(); return; }
+        if (ultima.id === fotoId && fotoUrl) { box.style.backgroundImage = 'url("' + fotoUrl + '")'; return; }
+        var u = SS.foto.url(ultima), im = new Image();
+        im.onload = im.onerror = function () {
+          im.onload = im.onerror = null;
+          if (giro !== fotoGiro || !anteprima || anteprima.schermo !== box) { revoca([u]); return; }
+          var prima = fotoUrl;
+          fotoUrl = u; fotoId = ultima.id; box.style.backgroundImage = 'url("' + u + '")';
+          if (prima && prima !== u) revoca([prima]);
+        };
+        im.src = u;
+      });
       return;
     }
+    box.style.backgroundImage = '';
+    liberaFoto();
     if (cfg.scena === 'orologio') { box.style.backgroundImage = 'radial-gradient(60% 50% at 40% 45%, rgba(64,92,255,.22), transparent 70%), radial-gradient(50% 40% at 65% 60%, rgba(255,120,70,.14), transparent 70%)'; return; }
     if (!voce || !SS.avviaScena) return;
     box.style.backgroundImage = 'url("' + BASE + 'anteprime/' + voce.id + '.jpg")';
     if (!visibile()) return;
-    controlloVivo = SS.avviaScena(vivo, voce.id, { casa: casa || undefined, fps: 30, leggera: document.documentElement.classList.contains('wh-leggera'), livello: 4, suErrore: function () {} });
-    controlloVivo.pronta.catch(function () {});
+    vivoId = voce.id; vivoScelta = cfg.scena;
+    attesaVivo = setTimeout(avviaVivo, PAUSA_VIVO);
   }
 
   function costruisci() {
+    fermaVivo();                       // l'anteprima di un'apertura precedente (ormai staccata) si ferma qui
+    fotoGiro++; liberaFoto(); revoca(urlGriglia); urlGriglia = [];      // e si liberano le sue foto
     cfg = SS.impostazioni();
     radice.innerHTML = '';
     var pan = el('div', 'ss-pan');
@@ -307,9 +358,8 @@
     bloccoCambio.appendChild(segmentato([[10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']], cfg.foto.cambio, function (v) { cfg.foto.cambio = v; salva(); }));
     gFoto.appendChild(fotoGriglia); gFoto.appendChild(bloccoCambio); gFoto.appendChild(file);
     pan.appendChild(etFoto); pan.appendChild(gFoto); pan.appendChild(notaFoto);
-    var urlGriglia = [];
     function disegnaFoto() {
-      urlGriglia.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); urlGriglia = [];
+      revoca(urlGriglia); urlGriglia = [];
       SS.foto.elenco().then(function (elenco) {
         fotoGriglia.innerHTML = '';
         elenco.forEach(function (f) {
@@ -529,7 +579,8 @@
     // l'anteprima viva gira solo mentre la pagina si vede (uscendo dalle Impostazioni si ferma da sola)
     sorveglia = setInterval(function () {
       if (!visibile()) { if (controlloVivo) fermaVivo(); }
-      else if (!controlloVivo && cfg && cfg.scena !== 'foto' && cfg.scena !== 'orologio') disegnaAnteprima();
+      else if (!controlloVivo && !attesaVivo && cfg && cfg.scena !== 'foto' && cfg.scena !== 'orologio') disegnaAnteprima();
+      else if (controlloVivo && anteprima && controlloVivo.stato().fotogrammi > 0) anteprima.vivo.classList.add('ss-pronto');   // rete di sicurezza
       if (!radice || !radice.isConnected) { clearInterval(sorveglia); fermaVivo(); }
     }, 1000);
   };

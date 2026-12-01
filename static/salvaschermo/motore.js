@@ -13,7 +13,7 @@
   'use strict';
   var SS = window.whSalvaschermo = window.whSalvaschermo || {};
   if (SS.motore) return;
-  var VERSIONE = '2026-12-01a';
+  var VERSIONE = '2026-12-01b';
   var script = document.currentScript;
   var BASE = (script && script.src ? script.src : '/static/salvaschermo/motore.js').replace(/[^\/?#]*([?#].*)?$/, '');
   var CHIAVE = 'core_salvaschermo', CHIAVE_GIRO = 'core_salvaschermo_giro';
