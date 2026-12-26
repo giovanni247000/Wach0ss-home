@@ -2818,6 +2818,15 @@
             .close-modal-btn { display: flex; position: absolute; right: 28px; top: 28px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1); align-items: center; justify-content: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.2); color: white; transition: background 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.3);}
             .close-modal-btn:hover { background: rgba(255,255,255,0.2); }
             #camera-modal { width: 75vw; max-width: 900px; padding: 32px; }
+            /* GRANDEZZA PAGINA SOTTO IL 100% (26/12/2026). Nell'app iOS su iPad la finestra della telecamera, centrata con
+               translate(-50%, -50%), un attimo dopo l'apertura saltava in alto a sinistra di meta' della sua misura: WebKit
+               applicava quello spostamento due volte (solo con la pagina in scala, html.wh-scala). Qui la si centra con i
+               margini (inset 0 + margin auto) e a finestra aperta la trasformazione e' nulla: non resta niente da applicare
+               due volte. Stesso posto e stessa animazione di prima (sale del 5% della sua altezza e passa da 0,95 a 1).
+               Al 100% (nessuna classe wh-scala) questa regola non vale e non cambia niente. */
+            html.wh-scala #camera-modal { top: 0; right: 0; bottom: 0; left: 0; margin: auto; height: -webkit-fit-content; height: fit-content;
+                                          transform: translateY(5%) scale(0.95) !important; }
+            html.wh-scala #camera-modal.active { transform: none !important; }
         }
     </style>
 <style id="wh-viste-stile">
