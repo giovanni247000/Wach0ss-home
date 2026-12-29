@@ -2818,15 +2818,17 @@
             .close-modal-btn { display: flex; position: absolute; right: 28px; top: 28px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1); align-items: center; justify-content: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.2); color: white; transition: background 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.3);}
             .close-modal-btn:hover { background: rgba(255,255,255,0.2); }
             #camera-modal { width: 75vw; max-width: 900px; padding: 32px; }
-            /* GRANDEZZA PAGINA SOTTO IL 100% (26/12/2026). Nell'app iOS su iPad la finestra della telecamera, centrata con
-               translate(-50%, -50%), un attimo dopo l'apertura saltava in alto a sinistra di meta' della sua misura: WebKit
-               applicava quello spostamento due volte (solo con la pagina in scala, html.wh-scala). Qui la si centra con i
-               margini (inset 0 + margin auto) e a finestra aperta la trasformazione e' nulla: non resta niente da applicare
-               due volte. Stesso posto e stessa animazione di prima (sale del 5% della sua altezza e passa da 0,95 a 1).
-               Al 100% (nessuna classe wh-scala) questa regola non vale e non cambia niente. */
-            html.wh-scala #camera-modal { top: 0; right: 0; bottom: 0; left: 0; margin: auto; height: -webkit-fit-content; height: fit-content;
-                                          transform: translateY(5%) scale(0.95) !important; }
-            html.wh-scala #camera-modal.active { transform: none !important; }
+            /* GRANDEZZA PAGINA SOTTO IL 100% (26/12/2026; per tutte le finestre dal 29/12/2026). Nell'app iOS su iPad le
+               finestre centrate con translate(-50%, -50%) (telecamera, telecomando...) un attimo dopo l'apertura apparivano
+               in alto a sinistra di meta' della loro misura: iOS le DISEGNAVA con lo spostamento applicato due volte, mentre
+               le misure della pagina restavano giuste (provato sull'iPad vero il 26/12). Solo nell'app e solo con la pagina in
+               scala (html.wh-scala). Qui le finestre si centrano con i margini (inset 0 + margin auto + height: fit-content)
+               e a finestra aperta la trasformazione e' nulla: non resta niente da applicare due volte. Stesso posto e stessa
+               animazione di prima (sale del 5% della sua altezza e passa da 0,95 a 1). Al 100% queste regole non valgono.
+               Le finestre ospitate nelle card allargate (.incorporato) e la telecamera a schermo intero hanno regole loro. */
+            html.wh-scala .bottom-modal:not(.incorporato) { top: 0; right: 0; bottom: 0; left: 0; margin: auto; height: -webkit-fit-content;
+                                                            height: fit-content; transform: translateY(5%) scale(0.95) !important; }
+            html.wh-scala .bottom-modal.active:not(.incorporato) { transform: none !important; }
         }
     </style>
 <style id="wh-viste-stile">
@@ -5238,6 +5240,16 @@ html.wh-scala .imp-pagina {
 @media (max-width: 600px) and (orientation: portrait) {
     html.wh-scala #app-background.bg-notte-citta { --nc-luna-y: calc(var(--wh-sa-t) + 22px); }
 }
+/* (29/12/2026) Le barre in alto di "Sposta le card" e di "Personalizza" e gli avvisi brevi sono centrati con translate(-50%, ...):
+   con la pagina in scala, nell'app iOS, verrebbero disegnati spostati di meta' della loro larghezza (lo stesso difetto delle
+   finestre: vedi "GRANDEZZA PAGINA SOTTO IL 100%"). Qui si centrano con i margini e a riposo la trasformazione e' nulla. Stessa
+   larghezza di prima: le barre non vanno a capo (white-space: nowrap); l'avviso va a capo a meta' pagina, come con left: 50%. */
+html.wh-scala .barra-modifica, html.wh-scala .wh-plancia-barra { left: 0; right: 0; margin: 0 auto; width: -webkit-max-content; width: max-content;
+                                                                transform: translateY(-40px); }
+html.wh-scala body.modifica .barra-modifica, html.wh-scala body.wh-personalizza .wh-plancia-barra { transform: none; }
+html.wh-scala .hk-toast { left: 0; right: 0; margin: 0 auto; width: -webkit-fit-content; width: fit-content; max-width: min(50%, calc(100% - 32px));
+                         transform: translateY(16px); }
+html.wh-scala .hk-toast.on { transform: none; }
 /* =========================================================================
    CONTATORI IN ALTO E I LORO FOGLI (15/10/2026)
    - Le pillole (.glance-pill) si scelgono per dispositivo: pressione lunga su una pillola ->
